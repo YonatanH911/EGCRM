@@ -181,40 +181,9 @@ npm run build
 section "8. PM2 Process Manager"
 # =============================================================================
 
-info "Creating PM2 ecosystem config..."
-cat > "$APP_DIR/ecosystem.config.js" <<PM2
-module.exports = {
-  apps: [
-    {
-      name: 'egcrm-backend',
-      cwd: '${APP_DIR}/backend',
-      script: '${APP_DIR}/backend/venv/bin/uvicorn',
-      args: 'main:app --host 0.0.0.0 --port ${BACKEND_PORT}',
-      interpreter: 'none',
-      env: { PYTHONPATH: '${APP_DIR}/backend' },
-      autorestart: true,
-      watch: false,
-      max_memory_restart: '512M',
-    },
-    {
-      name: 'egcrm-frontend',
-      cwd: '${APP_DIR}/frontend',
-      script: 'npm',
-      args: 'start',
-      env: {
-        PORT: ${FRONTEND_PORT},
-        NODE_ENV: 'production',
-      },
-      autorestart: true,
-      watch: false,
-    },
-  ],
-};
-PM2
-
 info "Starting apps with PM2..."
 cd "$APP_DIR"
-pm2 start ecosystem.config.js
+bash server.sh restart
 pm2 save
 
 info "Configuring PM2 to start on boot..."

@@ -8,6 +8,7 @@ __pycache__/
 *.db
 *.sqlite3
 backend/mysql_data/
+backups/
 
 # Sensitive / Secrets — NEVER commit these
 .env
