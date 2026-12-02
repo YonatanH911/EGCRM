@@ -39,6 +39,13 @@ export default function ReleaseNotesDropdown() {
 
     const notes = [
         {
+            title: 'Server and Database Maintenance',
+            description: 'Admins can now manage EGCRM services and use compressed database backups to prepare a standby server.',
+            icon: Database,
+            color: 'text-blue-500',
+            bg: 'bg-blue-500/10',
+        },
+        {
             title: 'Account Field Recovery',
             description: 'Missing website, phone, description, and address values can now be restored from mapped Dynamics accounts without replacing existing EGCRM data.',
             icon: Database,

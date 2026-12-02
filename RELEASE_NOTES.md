@@ -1,6 +1,12 @@
 # EGCRM Release Notes
 
-## Version 0.2.8 (Latest)
+## Version 0.2.9 (Latest)
+
+### Server Maintenance
+- **Service Controls**: Replaced the older launchers with one PM2 command for starting, stopping, restarting, and checking EGCRM.
+- **Database Backups**: Added compressed exports and restores that require destination confirmation and back up the destination before applying SQL.
+
+## Version 0.2.8
 
 ### Data Integrity
 - **Account Field Recovery**: Added a guarded migration that restores blank website, phone, description, and address fields from each account's mapped Dynamics record without overwriting existing EGCRM values.
