@@ -183,22 +183,60 @@ EGCRM/
 
 ---
 
-## 🖥 Quick Start (Windows)
+## Manage Servers (WSL and Linux)
 
-A convenience script is included. Run from the project root:
+Run from the checkout as the user who owns the existing PM2 processes, without
+`sudo`. On Windows, run these commands inside WSL.
 
-```bat
-start_servers.bat
-```
-## 🐧 Quick Start (Linux)
-
-A convenience script is included. Run from the project root:
-
-```sh
-start_servers.sh
+```bash
+bash server.sh start
+bash server.sh stop
+bash server.sh restart
+bash server.sh status
 ```
 
-This opens both the backend and frontend in separate terminal windows.
+This manages only EGCRM's backend (port 8000) and production frontend (port
+3000). It assumes PM2, the backend virtual environment, and a built frontend
+(`npm ci && npm run build` in `frontend/`) are already in place. Make sure
+the configured database and, where used, Nginx are running separately.
+Stopping EGCRM does not stop either of those services or change PM2's saved
+boot configuration. For logs use `pm2 logs egcrm-backend` or
+`pm2 logs egcrm-frontend`.
+
+## Export and Import the Database
+
+Run on the server whose database you want to use. The script reads the
+backend's `DATABASE_URL` (from the environment or `backend/.env`), and uses
+the MariaDB or MySQL command-line tools. Use matching client/server versions
+on the source and destination when moving a backup.
+
+```bash
+./backend/venv/bin/python backend/database_backup.py export
+./backend/venv/bin/python backend/database_backup.py export backups/move.sql.gz
+```
+
+The first command creates a timestamped `.sql.gz` in `backups/`. For a
+custom path, the parent directory must already exist. Exports never overwrite
+an existing file. Keep dumps private: they contain CRM data and application
+user records, but do not include server configuration or database grants.
+
+To restore, first verify the destination connection and stop the EGCRM apps.
+The destination database must already exist. Copy the trusted `.sql.gz` or
+`.sql` onto the destination server, then run:
+
+```bash
+bash server.sh stop
+./backend/venv/bin/python backend/database_backup.py import backups/move.sql.gz --confirm crm_db
+# Only after a successful restore:
+bash server.sh start
+```
+
+Replace `crm_db` with the exact destination database name. Import replaces
+tables contained in the dump; use an empty database for a clean move. The
+script checks that the file is readable and verifies its gzip checksum when
+compressed. It writes a timestamped pre-import backup before running any SQL.
+If restoration fails, leave the apps stopped: SQL changes may be partial,
+and the script reports the backup path.
 
 ---
 
