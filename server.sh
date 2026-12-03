@@ -35,9 +35,22 @@ case "$1" in
             exit 1
         fi
         if [[ "$1" == start ]]; then
-            exec pm2 start "$config"
+            pm2_args=(start "$config")
+        else
+            pm2_args=(startOrRestart "$config" --update-env)
         fi
-        exec pm2 startOrRestart "$config" --update-env
+        if [[ ! -f "$root/backend/.env.readiness" ]]; then
+            exec pm2 "${pm2_args[@]}"
+        fi
+
+        result=0
+        pm2 "${pm2_args[@]}" || result=$?
+        args=()
+        if (( result != 0 )); then
+            args+=(--startup-failed)
+        fi
+        "$root/backend/venv/bin/python" "$root/backend/release_readiness.py" check "${args[@]}" || exit 1
+        exit "$result"
         ;;
     stop) exec pm2 stop "$config" ;;
     status) exec pm2 status ;;

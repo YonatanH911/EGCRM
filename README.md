@@ -238,6 +238,54 @@ compressed. It writes a timestamped pre-import backup before running any SQL.
 If restoration fails, leave the apps stopped: SQL changes may be partial,
 and the script reports the backup path.
 
+## Production Release Checks
+
+Configure this on the **active production server only**, after deploying the
+release that adds it. The check runs after `bash server.sh start` or
+`bash server.sh restart` when the deployed release series advances, for
+example from 0.2.9 to 0.3.0. Patch bumps, repeated restarts, and unconfigured
+hosts do not send mail. A Git push by itself does not check production.
+
+Create the private `backend/.env.readiness` file with permission `600`:
+
+```dotenv
+SITE_URL=https://your-crm-host
+LOGIN_EMAIL=crm-monitor@example.com
+LOGIN_PASSWORD='dedicated CRM login password'
+EMAIL_FROM=alerts@example.com
+EMAIL_TO=owner@example.com
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_TLS=starttls
+SMTP_USER=alerts@example.com
+SMTP_PASSWORD='SMTP credential'
+```
+
+Use a dedicated, non-admin CRM account. Use the canonical HTTPS site URL
+reachable from the server (redirects are not followed); HTTP is allowed only
+for local loopback testing. Set `SMTP_TLS=implicit` for providers using
+implicit TLS. Keep the configuration and credentials out of Git and chat.
+
+On the current, known-good release, register the baseline and send a test report:
+
+```bash
+./backend/venv/bin/python backend/release_readiness.py baseline
+./backend/venv/bin/python backend/release_readiness.py report
+```
+
+The report checks the login page, served build version, authenticated API,
+and CRM lists. It flags missing baseline IDs (even if newer rows keep counts
+unchanged), vanished active lists, and previously populated fields that became
+blank. It emails counts and failures, not record data. It cannot prove that
+data already missing from the baseline ever existed, or detect every change
+to an existing value. A failed check does not stop or roll back the service.
+
+After fixing a failed check, run `report` again. A failure leaves the baseline
+intact; a passing report refreshes it. Use `baseline --replace` only after
+reviewing intentional removals. Keep the private `backend/.release-readiness/`
+state between deploys. This is a deployment check, not an external uptime
+monitor; it cannot alert if the entire host is down.
+
 ---
 
 ## 🔒 Security Notes
