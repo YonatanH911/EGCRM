@@ -1,6 +1,11 @@
 # EGCRM Release Notes
 
-## Version 0.2.9 (Latest)
+## Version 0.2.10 (Latest)
+
+### Release Operations
+- **Production Readiness Reports**: Deployments can email a report after a new major or minor release starts. The report checks the served version, CRM login, and whether baseline records or tracked fields have gone missing.
+
+## Version 0.2.9
 
 ### Server Maintenance
 - **Service Controls**: Replaced the older launchers with one PM2 command for starting, stopping, restarting, and checking EGCRM.

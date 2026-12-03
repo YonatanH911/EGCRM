@@ -39,6 +39,13 @@ export default function ReleaseNotesDropdown() {
 
     const notes = [
         {
+            title: 'Production Readiness Reports',
+            description: 'New release series can send an email report covering CRM availability, login, and missing baseline data.',
+            icon: CheckCircle2,
+            color: 'text-emerald-500',
+            bg: 'bg-emerald-500/10',
+        },
+        {
             title: 'Server and Database Maintenance',
             description: 'Admins can now manage EGCRM services and use compressed database backups to prepare a standby server.',
             icon: Database,
