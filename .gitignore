@@ -9,6 +9,7 @@ __pycache__/
 *.sqlite3
 backend/mysql_data/
 backups/
+backend/.release-readiness/
 
 # Sensitive / Secrets — NEVER commit these
 .env
