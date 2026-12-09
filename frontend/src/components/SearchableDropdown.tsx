@@ -20,6 +20,7 @@ interface BaseSearchableDropdownProps {
     emptyText?: string;
     className?: string;
     disabled?: boolean;
+    wrapLabels?: boolean;
 }
 
 type SearchableDropdownProps = BaseSearchableDropdownProps & (
@@ -44,6 +45,7 @@ export default function SearchableDropdown({
     emptyText = 'No options found',
     className,
     disabled = false,
+    wrapLabels = false,
     multiple = false,
 }: SearchableDropdownProps) {
     const [open, setOpen] = useState(false);
@@ -89,12 +91,18 @@ export default function SearchableDropdown({
             const opensAbove = spaceBelow < 180 && spaceAbove > spaceBelow;
             const maxHeight = Math.max(160, Math.min(preferredHeight, opensAbove ? spaceAbove - gap : spaceBelow - gap));
 
+            const width = wrapLabels
+                ? Math.min(Math.max(rect.width, 192), window.innerWidth - viewportPadding * 2)
+                : rect.width;
+
             setMenuStyle({
-                left: rect.left,
+                left: wrapLabels
+                    ? Math.max(viewportPadding, Math.min(rect.left, window.innerWidth - width - viewportPadding))
+                    : rect.left,
                 top: opensAbove
                     ? Math.max(viewportPadding, rect.top - maxHeight - gap)
                     : Math.min(rect.bottom + gap, window.innerHeight - viewportPadding),
-                width: rect.width,
+                width,
                 maxHeight,
             });
         };
@@ -128,7 +136,7 @@ export default function SearchableDropdown({
             window.removeEventListener('resize', updateMenuPosition);
             window.removeEventListener('scroll', updateMenuPosition, true);
         };
-    }, [open]);
+    }, [open, wrapLabels]);
 
     const removeOption = (nextValue: string) => {
         if (!multiple) return;
@@ -213,7 +221,7 @@ export default function SearchableDropdown({
                     </span>
                 ) : (
                     <>
-                        <span className={clsx('min-w-0 flex-1 truncate', !selected && 'text-muted-text')}>
+                        <span className={clsx('min-w-0 flex-1', wrapLabels ? 'whitespace-normal break-words' : 'truncate', !selected && 'text-muted-text')}>
                             {selected?.label || placeholder}
                         </span>
                         <CopyButton value={selected?.email} label={`Copy email for ${selected?.label || 'contact'}`} />
@@ -259,7 +267,7 @@ export default function SearchableDropdown({
                                             onClick={() => selectOption(option.value)}
                                             className="flex min-w-0 flex-1 items-center gap-2 py-2 pl-3 text-left"
                                         >
-                                            <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                                            <span className={clsx('min-w-0 flex-1', wrapLabels ? 'whitespace-normal break-words' : 'truncate')}>{option.label}</span>
                                             {option.email && (
                                                 <span className="min-w-0 max-w-[45%] truncate text-base text-muted-text" title={option.email}>
                                                     {option.email}

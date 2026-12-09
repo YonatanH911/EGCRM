@@ -6,7 +6,9 @@ import { Users2, Building, Briefcase, DollarSign, Landmark, Calendar, ArrowRight
 import Link from 'next/link';
 import CopyButton from '@/components/CopyButton';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
+import DateFilterControl from '@/components/DateFilterControl';
 import { csvSections } from '@/lib/csvExport';
+import { createdDateField, createdDateFields, initialDateFilter, matchesDateFilter, type DateField } from '@/lib/dateFilters';
 import { isActivityOverdue, matchesActivityDueDatePeriod } from '@/lib/activityDueDates';
 
 interface DashboardDeposit {
@@ -25,6 +27,8 @@ interface DashboardActivity {
     subject: string;
     regarding?: string | null;
     due_date: string | null;
+    start_date: string | null;
+    created_at: string;
     is_active: boolean;
     task_type?: { name: string; color: string } | null;
 }
@@ -34,7 +38,26 @@ interface DashboardLead {
     title: string;
     status: string;
     value: number | null;
+    created_at: string;
 }
+
+type CreatedRecord = { created_at: string };
+
+const depositReceivedDate: DateField<DashboardDeposit> = {
+    key: 'date', label: 'Date Received (Open Deposits)', getDate: deposit => deposit.date,
+};
+const activitySentDate: DateField<DashboardActivity> = {
+    key: 'start_date', label: 'Sent On (Activities)', getDate: activity => activity.start_date,
+};
+const activityDueDate: DateField<DashboardActivity> = {
+    key: 'due_date', label: 'Due Date (Activities)', getDate: activity => activity.due_date,
+};
+const dashboardDateOptions = [
+    { key: createdDateField.key, label: 'Date Created (all sections)' },
+    depositReceivedDate, activitySentDate, activityDueDate,
+];
+const dashboardDepositFields = [createdDateField, depositReceivedDate];
+const dashboardActivityFields = [createdDateField, activitySentDate, activityDueDate];
 
 const STAT_CARDS = [
     { key: 'accounts', label: 'Total Accounts', icon: Building, gradient: 'from-blue-600 to-cyan-500', glow: 'rgba(59,130,246,0.25)' },
@@ -44,12 +67,14 @@ const STAT_CARDS = [
 ];
 
 export default function DashboardOverview() {
-    const [stats, setStats] = useState({ accounts: 0, contacts: 0, leads: 0, pipelineValue: 0 });
+    const [accounts, setAccounts] = useState<CreatedRecord[]>([]);
+    const [contacts, setContacts] = useState<CreatedRecord[]>([]);
     const [loading, setLoading] = useState(true);
     const [loadFailed, setLoadFailed] = useState(false);
-    const [recentLeads, setRecentLeads] = useState<DashboardLead[]>([]);
-    const [openDeposits, setOpenDeposits] = useState<DashboardDeposit[]>([]);
-    const [dueSoonActivities, setDueSoonActivities] = useState<DashboardActivity[]>([]);
+    const [leads, setLeads] = useState<DashboardLead[]>([]);
+    const [deposits, setDeposits] = useState<DashboardDeposit[]>([]);
+    const [activities, setActivities] = useState<DashboardActivity[]>([]);
+    const [dateFilter, setDateFilter] = useState(initialDateFilter);
 
     useEffect(() => {
         const fetchDashboardData = async () => {
@@ -61,16 +86,15 @@ export default function DashboardOverview() {
                     api.get('/deposits'),
                     api.get('/activities', { params: { limit: 10000 } }),
                 ]);
-                const leads: DashboardLead[] = leadRes.data;
-                const pipelineValue = leads.reduce((acc, lead) => acc + (lead.value || 0), 0);
-                setStats({ accounts: accRes.data.length, contacts: conRes.data.length, leads: leads.length, pipelineValue });
-                setRecentLeads(leads.slice(-5).reverse());
-                setOpenDeposits(
+                setAccounts((accRes.data as CreatedRecord[]).map(({ created_at }) => ({ created_at })));
+                setContacts((conRes.data as CreatedRecord[]).map(({ created_at }) => ({ created_at })));
+                setLeads(leadRes.data);
+                setDeposits(
                     (depositRes.data as DashboardDeposit[])
                         .filter(deposit => deposit.status === 'Open' && deposit.is_active !== false)
                         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
                 );
-                setDueSoonActivities(
+                setActivities(
                     (activityRes.data as DashboardActivity[])
                         .filter(activity => activity.is_active)
                         .filter(activity => matchesActivityDueDatePeriod(activity.due_date, 'next_7_days_or_earlier'))
@@ -85,6 +109,21 @@ export default function DashboardOverview() {
         };
         fetchDashboardData();
     }, []);
+
+    function matchesSection<Row>(row: Row, fields: readonly DateField<Row>[]) {
+        return !fields.some(field => field.key === dateFilter.field) || matchesDateFilter(row, dateFilter, fields);
+    }
+
+    const filteredLeads = leads.filter(lead => matchesSection(lead, createdDateFields));
+    const recentLeads = filteredLeads.slice(-5).reverse();
+    const openDeposits = deposits.filter(deposit => matchesSection(deposit, dashboardDepositFields));
+    const dueSoonActivities = activities.filter(activity => matchesSection(activity, dashboardActivityFields));
+    const stats = {
+        accounts: accounts.filter(account => matchesSection(account, createdDateFields)).length,
+        contacts: contacts.filter(contact => matchesSection(contact, createdDateFields)).length,
+        leads: filteredLeads.length,
+        pipelineValue: filteredLeads.reduce((sum, lead) => sum + (lead.value || 0), 0),
+    };
 
     const getExportRows = () => csvSections([
         [
@@ -139,6 +178,7 @@ export default function DashboardOverview() {
                     <p className="text-xl text-muted-text mt-0.5">Welcome back. Here's what's happening with your pipeline today.</p>
                 </div>
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
+                    <DateFilterControl value={dateFilter} onChange={setDateFilter} fields={dashboardDateOptions} />
                     <ExportToExcelButton filename="dashboard" disabled={loadFailed} getRows={getExportRows} />
                     <Link href="/dashboard/leads"
                         className="flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl transition-all duration-200 shadow-lg"

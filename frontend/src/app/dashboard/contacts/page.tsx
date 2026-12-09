@@ -12,6 +12,8 @@ import { ColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 import InactiveToggle from '@/components/InactiveToggle';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
+import DateFilterControl from '@/components/DateFilterControl';
+import { createdDateFields, initialDateFilter, matchesDateFilter } from '@/lib/dateFilters';
 import { csvTable, type CsvColumn } from '@/lib/csvExport';
 
 interface Contact {
@@ -45,6 +47,7 @@ export default function ContactsPage() {
     const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
     const [showInactive, setShowInactive] = useState(false);
     const [columnFilters, setColumnFilters] = useState<ColumnFilters>({});
+    const [dateFilter, setDateFilter] = useState(initialDateFilter);
 
     useEffect(() => {
         const fetchContacts = async () => {
@@ -112,7 +115,7 @@ export default function ContactsPage() {
             isIsraeli,
             created: new Date(contact.created_at).toLocaleDateString(),
         });
-        return matchesActive && matchesSearch && matchesColumns;
+        return matchesActive && matchesSearch && matchesColumns && matchesDateFilter(contact, dateFilter, createdDateFields);
     });
 
     const sortedContacts = [...filteredContacts].sort((a, b) => {
@@ -161,8 +164,8 @@ export default function ContactsPage() {
             </div>
 
             <div className="rounded-2xl overflow-hidden glass-card">
-                <div className="p-4 flex flex-col sm:flex-row gap-3 border-b border-border-subtle">
-                    <div className="relative flex-1 max-w-sm">
+                <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle p-4">
+                    <div className="relative w-full min-w-0 max-w-sm sm:flex-[1_1_12rem]">
                         <Search className="absolute ltr:left-3 rtl:right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-text" />
                         <input type="text" placeholder="Search contacts..."
                             value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
@@ -179,6 +182,7 @@ export default function ContactsPage() {
                             { value: 'name', label: 'Contact Name' },
                         ]}
                     />
+                    <DateFilterControl value={dateFilter} onChange={setDateFilter} fields={createdDateFields} />
                     <InactiveToggle
                         checked={showInactive}
                         onChange={setShowInactive}
