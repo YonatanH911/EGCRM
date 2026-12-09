@@ -5,6 +5,8 @@ import api from '@/lib/api';
 import { Users2, Building, Briefcase, DollarSign, Landmark, Calendar, ArrowRight, CalendarClock } from 'lucide-react';
 import Link from 'next/link';
 import CopyButton from '@/components/CopyButton';
+import ExportToExcelButton from '@/components/ExportToExcelButton';
+import { csvSections } from '@/lib/csvExport';
 import { isActivityOverdue, matchesActivityDueDatePeriod } from '@/lib/activityDueDates';
 
 interface DashboardDeposit {
@@ -27,6 +29,13 @@ interface DashboardActivity {
     task_type?: { name: string; color: string } | null;
 }
 
+interface DashboardLead {
+    id: number;
+    title: string;
+    status: string;
+    value: number | null;
+}
+
 const STAT_CARDS = [
     { key: 'accounts', label: 'Total Accounts', icon: Building, gradient: 'from-blue-600 to-cyan-500', glow: 'rgba(59,130,246,0.25)' },
     { key: 'contacts', label: 'Total Contacts', icon: Users2, gradient: 'from-violet-600 to-purple-500', glow: 'rgba(139,92,246,0.25)' },
@@ -37,7 +46,8 @@ const STAT_CARDS = [
 export default function DashboardOverview() {
     const [stats, setStats] = useState({ accounts: 0, contacts: 0, leads: 0, pipelineValue: 0 });
     const [loading, setLoading] = useState(true);
-    const [recentLeads, setRecentLeads] = useState<any[]>([]);
+    const [loadFailed, setLoadFailed] = useState(false);
+    const [recentLeads, setRecentLeads] = useState<DashboardLead[]>([]);
     const [openDeposits, setOpenDeposits] = useState<DashboardDeposit[]>([]);
     const [dueSoonActivities, setDueSoonActivities] = useState<DashboardActivity[]>([]);
 
@@ -51,8 +61,8 @@ export default function DashboardOverview() {
                     api.get('/deposits'),
                     api.get('/activities', { params: { limit: 10000 } }),
                 ]);
-                const leads = leadRes.data;
-                const pipelineValue = leads.reduce((acc: number, lead: any) => acc + (lead.value || 0), 0);
+                const leads: DashboardLead[] = leadRes.data;
+                const pipelineValue = leads.reduce((acc, lead) => acc + (lead.value || 0), 0);
                 setStats({ accounts: accRes.data.length, contacts: conRes.data.length, leads: leads.length, pipelineValue });
                 setRecentLeads(leads.slice(-5).reverse());
                 setOpenDeposits(
@@ -67,6 +77,7 @@ export default function DashboardOverview() {
                         .sort((a, b) => new Date(a.due_date as string).getTime() - new Date(b.due_date as string).getTime())
                 );
             } catch (error) {
+                setLoadFailed(true);
                 console.error("Failed to fetch dashboard data", error);
             } finally {
                 setLoading(false);
@@ -74,6 +85,39 @@ export default function DashboardOverview() {
         };
         fetchDashboardData();
     }, []);
+
+    const getExportRows = () => csvSections([
+        [
+            ['Dashboard Overview'],
+            ['Metric', 'Value'],
+            ...STAT_CARDS.map(({ key, label }) => [label, stats[key as keyof typeof stats]]),
+        ],
+        [
+            ['Activities Due Soon', dueSoonActivities.length],
+            ['Subject', 'Type', 'Regarding', 'Due Date'],
+            ...dueSoonActivities.map(activity => [
+                activity.subject,
+                activity.task_type?.name || 'Unassigned',
+                activity.regarding,
+                activity.due_date ? new Date(activity.due_date).toLocaleDateString('en-GB') : '',
+            ]),
+        ],
+        [
+            ['Open Deposits', openDeposits.length],
+            ['Product Name', 'Deposit number', 'Supplier', 'Date Received'],
+            ...openDeposits.map(deposit => [
+                deposit.product_name || 'Untitled deposit',
+                deposit.reference_number,
+                deposit.supplier,
+                deposit.date ? new Date(deposit.date).toLocaleDateString('en-GB') : '',
+            ]),
+        ],
+        [
+            ['Recent Leads'],
+            ['Title', 'Status', 'Value'],
+            ...recentLeads.map(lead => [lead.title, lead.status, lead.value]),
+        ],
+    ]);
 
     if (loading) {
         return (
@@ -94,7 +138,8 @@ export default function DashboardOverview() {
                     <h1 className="text-5xl font-bold text-foreground">Dashboard <span className="gradient-text">Overview</span></h1>
                     <p className="text-xl text-muted-text mt-0.5">Welcome back. Here's what's happening with your pipeline today.</p>
                 </div>
-                <div className="flex gap-3">
+                <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
+                    <ExportToExcelButton filename="dashboard" disabled={loadFailed} getRows={getExportRows} />
                     <Link href="/dashboard/leads"
                         className="flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl transition-all duration-200 shadow-lg"
                         style={{ background: 'linear-gradient(135deg, #6366f1, #3b82f6)' }}>

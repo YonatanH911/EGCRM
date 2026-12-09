@@ -12,6 +12,8 @@ import ColumnFilter from '@/components/ColumnFilter';
 import { ColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 import InactiveToggle from '@/components/InactiveToggle';
+import ExportToExcelButton from '@/components/ExportToExcelButton';
+import { csvTable, type CsvColumn } from '@/lib/csvExport';
 
 interface Account { id: number; name: string; }
 interface Contract {
@@ -34,20 +36,31 @@ const formatCurrency = (value: number, currency: string | null) => {
     catch { return `${cur} ${value.toLocaleString(undefined, { minimumFractionDigits: 2 })}`; }
 };
 
-const splitContractTitle = (contract: Contract) => {
+const splitContractTitle = (contract: Contract, fallback = '-') => {
     if (contract.beneficiary_title || contract.supplier_title) {
         return {
-            beneficiaryTitle: contract.beneficiary_title || '-',
-            supplierTitle: contract.supplier_title || '-',
+            beneficiaryTitle: contract.beneficiary_title || fallback,
+            supplierTitle: contract.supplier_title || fallback,
         };
     }
 
     const [beneficiary, ...supplierParts] = contract.title.split(' - ');
     return {
-        beneficiaryTitle: beneficiary?.trim() || '-',
-        supplierTitle: supplierParts.join(' - ').trim() || '-',
+        beneficiaryTitle: beneficiary?.trim() || fallback,
+        supplierTitle: supplierParts.join(' - ').trim() || fallback,
     };
 };
+
+const contractColumns: CsvColumn<Contract>[] = [
+    { key: 'beneficiary', label: 'Beneficiary', value: contract => splitContractTitle(contract, '').beneficiaryTitle },
+    { key: 'supplier', label: 'Supplier', value: contract => splitContractTitle(contract, '').supplierTitle },
+    { key: 'contactType', label: 'Contact Type', value: contract => contract.contact_type || '3-party' },
+    { key: 'account', label: 'Account', value: contract => contract.account?.name },
+    { key: 'value', label: 'Value', value: contract => formatCurrency(contract.value, contract.currency) },
+    { key: 'dates', label: 'Dates', value: contract => contract.start_date || contract.end_date
+        ? `${formatDate(contract.start_date) || '—'} – ${formatDate(contract.end_date) || '—'}`
+        : '' },
+];
 
 export default function ContractsPage() {
     const [contracts, setContracts] = useState<Contract[]>([]);
@@ -121,11 +134,16 @@ export default function ContractsPage() {
                         <p className="text-lg text-muted-text">Manage formal agreements and service records.</p>
                     </div>
                 </div>
-                <Link href="/dashboard/contracts/new"
-                    className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 duration-200"
-                    style={{ background: 'linear-gradient(135deg, #6366f1, #3b82f6)' }}>
-                    <Plus className="w-4 h-4" /> New Contract
-                </Link>
+                <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
+                    <ExportToExcelButton filename={showInactive ? 'contracts-inactive' : 'contracts'}
+                        disabled={loading || sortedContracts.length === 0}
+                        getRows={() => csvTable(contractColumns, sortedContracts)} />
+                    <Link href="/dashboard/contracts/new"
+                        className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 duration-200"
+                        style={{ background: 'linear-gradient(135deg, #6366f1, #3b82f6)' }}>
+                        <Plus className="w-4 h-4" /> New Contract
+                    </Link>
+                </div>
             </div>
 
             <div className="rounded-2xl overflow-hidden glass-card">
@@ -161,14 +179,7 @@ export default function ContractsPage() {
                     <table className="min-w-full">
                         <thead className="border-b border-border-subtle bg-black/5 dark:bg-white/5">
                             <tr>
-                                {[
-                                    { key: 'beneficiary', label: 'Beneficiary' },
-                                    { key: 'supplier', label: 'Supplier' },
-                                    { key: 'contactType', label: 'Contact Type' },
-                                    { key: 'account', label: 'Account' },
-                                    { key: 'value', label: 'Value' },
-                                    { key: 'dates', label: 'Dates' },
-                                ].map(column => (
+                                {contractColumns.map(column => (
                                     <th key={column.key} scope="col" className={thCls}>
                                         <div className="flex items-center gap-1.5">
                                             <span>{column.label}</span>

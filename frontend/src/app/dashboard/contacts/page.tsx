@@ -11,14 +11,34 @@ import ColumnFilter from '@/components/ColumnFilter';
 import { ColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 import InactiveToggle from '@/components/InactiveToggle';
+import ExportToExcelButton from '@/components/ExportToExcelButton';
+import { csvTable, type CsvColumn } from '@/lib/csvExport';
+
+interface Contact {
+    id: number;
+    first_name: string;
+    last_name: string;
+    job_title: string | null;
+    account_ids?: (number | string)[];
+    account_id: number | null;
+    account?: { name: string } | null;
+    email: string | null;
+    phone: string | null;
+    mobile_phone: string | null;
+    is_israeli?: boolean | null;
+    is_active?: boolean;
+    created_at: string;
+}
+
+const formatIsraeli = (value: Contact['is_israeli']) => value == null ? '' : value ? 'Yes' : 'No';
 
 const thCls = "px-6 py-3.5 ltr:text-left rtl:text-right text-base font-bold text-muted-text uppercase tracking-widest";
 const tdCls = "px-6 py-4 whitespace-nowrap";
 const dash = '-';
 
 export default function ContactsPage() {
-    const [contacts, setContacts] = useState<any[]>([]);
-    const [accounts, setAccounts] = useState<any[]>([]);
+    const [contacts, setContacts] = useState<Contact[]>([]);
+    const [accounts, setAccounts] = useState<{ id: number; name: string }[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [sortBy, setSortBy] = useState('created_at');
@@ -49,15 +69,27 @@ export default function ContactsPage() {
         return map;
     }, {} as Record<string, string>);
 
-    const getAccountNames = (contact: any) => {
+    const getAccountNames = (contact: Contact, fallback = dash) => {
         const accountIds = contact.account_ids?.length ? contact.account_ids : (contact.account_id ? [contact.account_id] : []);
         const names = accountIds
             .map((accountId: number | string) => accountNamesById[String(accountId)])
             .filter(Boolean);
 
         if (names.length > 0) return names.join(', ');
-        return contact.account?.name || dash;
+        return contact.account?.name || fallback;
     };
+
+    const contactColumns: CsvColumn<Contact>[] = [
+        { key: 'name', label: 'Name', value: contact => [
+            `${contact.first_name || ''} ${contact.last_name || ''}`.trim(), contact.job_title,
+        ].filter(Boolean).join('\n') },
+        { key: 'account', label: 'Account', value: contact => getAccountNames(contact, '') },
+        { key: 'email', label: 'Email', value: contact => contact.email },
+        { key: 'businessPhone', label: 'Business Phone', value: contact => contact.phone },
+        { key: 'mobilePhone', label: 'Mobile Phone', value: contact => contact.mobile_phone },
+        { key: 'isIsraeli', label: 'Is Israeli?', value: contact => formatIsraeli(contact.is_israeli) },
+        { key: 'created', label: 'Created', value: contact => new Date(contact.created_at).toLocaleDateString() },
+    ];
 
     const filteredContacts = contacts.filter(contact => {
         const matchesActive = showInactive
@@ -70,9 +102,7 @@ export default function ContactsPage() {
             (contact.phone && contact.phone.toLowerCase().includes(query)) ||
             (contact.mobile_phone && contact.mobile_phone.toLowerCase().includes(query)) ||
             getAccountNames(contact).toLowerCase().includes(query);
-        const isIsraeli = contact.is_israeli === null || contact.is_israeli === undefined
-            ? dash
-            : (contact.is_israeli ? 'Yes' : 'No');
+        const isIsraeli = formatIsraeli(contact.is_israeli) || dash;
         const matchesColumns = matchesColumnFilters(columnFilters, {
             name: `${contact.first_name || ''} ${contact.last_name || ''}`,
             account: getAccountNames(contact),
@@ -118,11 +148,16 @@ export default function ContactsPage() {
                         <p className="text-lg text-muted-text">Manage all your customer relationships.</p>
                     </div>
                 </div>
-                <Link href="/dashboard/contacts/new"
-                    className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 duration-200"
-                    style={{ background: 'linear-gradient(135deg, #6366f1, #3b82f6)' }}>
-                    <Plus className="w-4 h-4" /> Add Contact
-                </Link>
+                <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
+                    <ExportToExcelButton filename={showInactive ? 'contacts-inactive' : 'contacts'}
+                        disabled={loading || sortedContacts.length === 0}
+                        getRows={() => csvTable(contactColumns, sortedContacts)} />
+                    <Link href="/dashboard/contacts/new"
+                        className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 duration-200"
+                        style={{ background: 'linear-gradient(135deg, #6366f1, #3b82f6)' }}>
+                        <Plus className="w-4 h-4" /> Add Contact
+                    </Link>
+                </div>
             </div>
 
             <div className="rounded-2xl overflow-hidden glass-card">
@@ -167,15 +202,7 @@ export default function ContactsPage() {
                         <table className="min-w-full">
                             <thead className="border-b border-border-subtle bg-black/5 dark:bg-white/5">
                                 <tr>
-                                    {[
-                                        { key: 'name', label: 'Name' },
-                                        { key: 'account', label: 'Account' },
-                                        { key: 'email', label: 'Email' },
-                                        { key: 'businessPhone', label: 'Business Phone' },
-                                        { key: 'mobilePhone', label: 'Mobile Phone' },
-                                        { key: 'isIsraeli', label: 'Is Israeli?' },
-                                        { key: 'created', label: 'Created' },
-                                    ].map(column => (
+                                    {contactColumns.map(column => (
                                         <th key={column.key} scope="col" className={thCls}>
                                             <div className="flex items-center gap-1.5">
                                                 <span>{column.label}</span>
@@ -233,7 +260,7 @@ export default function ContactsPage() {
                                                 <CopyButton value={contact.mobile_phone} label="Copy mobile phone" />
                                             </div>
                                         </td>
-                                        <td className="p-0 whitespace-nowrap"><Link href={`/dashboard/contacts/${contact.id}`} className={`${tdCls} block text-xl text-muted-text`}>{contact.is_israeli === null || contact.is_israeli === undefined ? dash : (contact.is_israeli ? 'Yes' : 'No')}</Link></td>
+                                        <td className="p-0 whitespace-nowrap"><Link href={`/dashboard/contacts/${contact.id}`} className={`${tdCls} block text-xl text-muted-text`}>{formatIsraeli(contact.is_israeli) || dash}</Link></td>
                                         <td className="p-0 whitespace-nowrap"><Link href={`/dashboard/contacts/${contact.id}`} className={`${tdCls} block ltr:text-right rtl:text-left text-xl text-muted-text`}>{new Date(contact.created_at).toLocaleDateString()}</Link></td>
                                         <td className={tdCls}>
                                             {!isActive && (
