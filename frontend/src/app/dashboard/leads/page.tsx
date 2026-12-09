@@ -7,6 +7,8 @@ import { Briefcase, Plus, MoreHorizontal, ArrowRight, DollarSign, Calendar, Sear
 import { usePreferences } from '@/components/PreferencesProvider';
 import SortControl from '@/components/SortControl';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
+import DateFilterControl from '@/components/DateFilterControl';
+import { createdDateFields, initialDateFilter, matchesDateFilter } from '@/lib/dateFilters';
 import { csvTable, type CsvColumn } from '@/lib/csvExport';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 
@@ -40,6 +42,7 @@ export default function LeadsKanbanPage() {
     const [searchQuery, setSearchQuery] = useState('');
     const [sortBy, setSortBy] = useState('created_at');
     const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+    const [dateFilter, setDateFilter] = useState(initialDateFilter);
     const { isRTL } = usePreferences();
 
     const fetchLeads = async () => {
@@ -66,7 +69,7 @@ export default function LeadsKanbanPage() {
 
     const filteredLeads = leads.filter(lead => {
         const matchesSearch = lead.title?.toLowerCase().includes(searchQuery.toLowerCase());
-        return matchesSearch;
+        return matchesSearch && matchesDateFilter(lead, dateFilter, createdDateFields);
     });
 
     const sortedLeads = [...filteredLeads].sort((a, b) => {
@@ -84,7 +87,7 @@ export default function LeadsKanbanPage() {
     }));
 
     return (
-        <div className="h-[calc(100vh-8rem)] flex flex-col space-y-5">
+        <div className="flex min-h-[calc(100vh-8rem)] flex-col space-y-5 lg:h-[calc(100vh-8rem)]">
             {/* Header */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 flex-shrink-0">
                 <div className="flex items-center gap-3">
@@ -96,35 +99,37 @@ export default function LeadsKanbanPage() {
                         <p className="text-lg text-muted-text">Track and manage your opportunities across stages.</p>
                     </div>
                 </div>
-                <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-                    <div className="relative w-full sm:w-56">
-                        <Search className={`absolute ${isRTL ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 h-4 w-4 text-muted-text`} />
-                        <input type="text" placeholder="Search leads…"
-                            value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-                            className={`w-full ${isRTL ? 'pr-9 pl-3' : 'pl-9 pr-3'} py-2 text-xl rounded-xl text-foreground placeholder-muted-text focus:outline-none transition-all bg-background-subtle border border-border-subtle focus:border-crm-500/50 focus:ring-4 focus:ring-crm-500/10`}
-                        />
-                    </div>
-                    <SortControl
-                        value={sortBy}
-                        onChange={setSortBy}
-                        direction={sortDirection}
-                        onDirectionChange={setSortDirection}
-                        options={[
-                            { value: 'created_at', label: 'Date Created' },
-                            { value: 'status', label: 'Pipeline Status' },
-                            { value: 'value', label: 'Value' },
-                        ]}
-                    />
-                    <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
-                        <ExportToExcelButton filename="leads"
-                            disabled={loading || !stages.some(stage => stage.columnLeads.length > 0)}
-                            getRows={() => csvTable(leadColumns, stages.flatMap(stage => stage.columnLeads))} />
-                        <Link href="/dashboard/leads/new"
-                            className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl bg-crm-500 hover:bg-crm-600 shadow-lg shadow-crm-500/20 whitespace-nowrap transition-transform hover:-translate-y-0.5 duration-200">
-                            <Plus className="w-4 h-4" /> New Lead
-                        </Link>
-                    </div>
+                <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
+                    <ExportToExcelButton filename="leads"
+                        disabled={loading || !stages.some(stage => stage.columnLeads.length > 0)}
+                        getRows={() => csvTable(leadColumns, stages.flatMap(stage => stage.columnLeads))} />
+                    <Link href="/dashboard/leads/new"
+                        className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl bg-crm-500 hover:bg-crm-600 shadow-lg shadow-crm-500/20 whitespace-nowrap transition-transform hover:-translate-y-0.5 duration-200">
+                        <Plus className="w-4 h-4" /> New Lead
+                    </Link>
                 </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+                <div className="relative w-full min-w-0 max-w-sm sm:flex-[1_1_12rem]">
+                    <Search className={`absolute ${isRTL ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 h-4 w-4 text-muted-text`} />
+                    <input type="text" placeholder="Search leads…"
+                        value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+                        className={`w-full ${isRTL ? 'pr-9 pl-3' : 'pl-9 pr-3'} py-2 text-xl rounded-xl text-foreground placeholder-muted-text focus:outline-none transition-all bg-background-subtle border border-border-subtle focus:border-crm-500/50 focus:ring-4 focus:ring-crm-500/10`}
+                    />
+                </div>
+                <SortControl
+                    value={sortBy}
+                    onChange={setSortBy}
+                    direction={sortDirection}
+                    onDirectionChange={setSortDirection}
+                    options={[
+                        { value: 'created_at', label: 'Date Created' },
+                        { value: 'status', label: 'Pipeline Status' },
+                        { value: 'value', label: 'Value' },
+                    ]}
+                />
+                <DateFilterControl value={dateFilter} onChange={setDateFilter} fields={createdDateFields} />
             </div>
 
             {/* Kanban */}

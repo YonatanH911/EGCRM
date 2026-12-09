@@ -11,6 +11,8 @@ import { ColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 import InactiveToggle from '@/components/InactiveToggle';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
+import DateFilterControl from '@/components/DateFilterControl';
+import { createdDateFields, initialDateFilter, matchesDateFilter } from '@/lib/dateFilters';
 import { csvTable, type CsvColumn } from '@/lib/csvExport';
 
 interface Vault { id: number; name: string; location: string | null; capacity: string | null; status: string; created_at: string; is_active?: boolean; }
@@ -42,6 +44,7 @@ export default function VaultsPage() {
     const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
     const [showInactive, setShowInactive] = useState(false);
     const [columnFilters, setColumnFilters] = useState<ColumnFilters>({});
+    const [dateFilter, setDateFilter] = useState(initialDateFilter);
 
     useEffect(() => {
         const fetchVaults = async () => {
@@ -65,7 +68,7 @@ export default function VaultsPage() {
             capacity: vault.capacity,
             createdAt: new Date(vault.created_at).toLocaleDateString(),
         });
-        return matchesActive && matchesSearch && matchesColumns;
+        return matchesActive && matchesSearch && matchesColumns && matchesDateFilter(vault, dateFilter, createdDateFields);
     });
 
     const sortedVaults = [...filteredVaults].sort((a, b) => {
@@ -113,8 +116,8 @@ export default function VaultsPage() {
             </div>
 
             <div className="rounded-2xl overflow-hidden glass-card">
-                <div className="p-4 flex flex-col sm:flex-row gap-3 border-b border-border-subtle">
-                    <div className="relative flex-1 max-w-sm">
+                <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle p-4">
+                    <div className="relative w-full min-w-0 max-w-sm sm:flex-[1_1_12rem]">
                         <Search className="absolute ltr:left-3 rtl:right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-text" />
                         <input type="text" placeholder="Search vaults by name or location…"
                             value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
@@ -131,6 +134,7 @@ export default function VaultsPage() {
                             { value: 'status', label: 'Vault Status' },
                         ]}
                     />
+                    <DateFilterControl value={dateFilter} onChange={setDateFilter} fields={createdDateFields} />
                     <InactiveToggle
                         checked={showInactive}
                         onChange={setShowInactive}

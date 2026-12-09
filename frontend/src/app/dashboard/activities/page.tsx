@@ -11,6 +11,8 @@ import SortControl from '@/components/SortControl';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 import InactiveToggle from '@/components/InactiveToggle';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
+import DateFilterControl from '@/components/DateFilterControl';
+import { createdDateField, initialDateFilter, matchesDateFilter, type DateField } from '@/lib/dateFilters';
 import { csvTable, type CsvColumn } from '@/lib/csvExport';
 import {
     ACTIVITY_DUE_DATE_OPTIONS,
@@ -24,6 +26,13 @@ interface ActivityRecord {
     regarding: string | null; start_date: string | null; due_date: string | null;
     notes: string | null; created_at: string; is_active?: boolean;
 }
+
+const activityDateFields: DateField<ActivityRecord>[] = [
+    { key: 'start_date', label: 'Sent On', getDate: activity => activity.start_date },
+    { key: 'due_date', label: 'Due Date', getDate: activity => activity.due_date },
+    createdDateField,
+];
+const getActivities = () => api.get('/activities', { params: { limit: 10000 } });
 
 function fmt(d: string | null) {
     if (!d) return '—';
@@ -59,6 +68,7 @@ export default function ActivitiesPage() {
     const [showInactive, setShowInactive] = useState(false);
     const [deletingId, setDeletingId] = useState<number | null>(null);
     const [columnFilters, setColumnFilters] = useState<ColumnFilters>({});
+    const [dateFilter, setDateFilter] = useState(() => initialDateFilter('start_date'));
     const [dueDateFilter, setDueDateFilter] = useState<ActivityDueDatePeriod>('');
     const { isRTL } = usePreferences();
 
@@ -71,7 +81,7 @@ export default function ActivitiesPage() {
     const fetchData = async () => {
         try {
             const [actRes, typesRes] = await Promise.all([
-                api.get('/activities'),
+                getActivities(),
                 api.get('/task-types')
             ]);
             setActivities(actRes.data);
@@ -104,7 +114,7 @@ export default function ActivitiesPage() {
             setNewTypeName('');
             setNewTypeColor('#6366f1');
             // Re-fetch activities just in case to synchronize
-            const actRes = await api.get('/activities');
+            const actRes = await getActivities();
             setActivities(actRes.data);
         } catch (err: any) {
             alert(err.response?.data?.detail || 'Failed to create task type');
@@ -120,7 +130,7 @@ export default function ActivitiesPage() {
             setTaskTypes(prev => prev.filter(t => t.id !== id));
             if (filter === id) setFilter('All');
             // Re-fetch activities to reflect nullified task_type_id
-            const actRes = await api.get('/activities');
+            const actRes = await getActivities();
             setActivities(actRes.data);
         } catch (err: any) {
             alert(err.response?.data?.detail || 'Failed to delete task type');
@@ -148,7 +158,8 @@ export default function ActivitiesPage() {
             sentOn: fmt(activity.start_date),
         });
         const matchesDueDate = matchesActivityDueDatePeriod(activity.due_date, dueDateFilter);
-        return matchesActive && matchesType && matchesSearch && matchesColumns && matchesDueDate;
+        return matchesActive && matchesType && matchesSearch && matchesColumns && matchesDueDate
+            && matchesDateFilter(activity, dateFilter, activityDateFields);
     });
 
     const sortedActivities = [...filtered].sort((a, b) => {
@@ -228,7 +239,7 @@ export default function ActivitiesPage() {
             {/* Table */}
             <div className="rounded-2xl overflow-hidden glass-card">
                 <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle p-3">
-                    <div className="relative min-w-[220px] flex-[1_1_260px]">
+                    <div className="relative w-full min-w-0 max-w-sm sm:flex-[1_1_12rem]">
                         <Search className="absolute ltr:left-3 rtl:right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-text" />
                         <input
                             type="text"
@@ -249,6 +260,7 @@ export default function ActivitiesPage() {
                             { value: 'due_date', label: 'Due Date' },
                         ]}
                     />
+                    <DateFilterControl value={dateFilter} onChange={setDateFilter} fields={activityDateFields} />
                     <InactiveToggle
                         checked={showInactive}
                         onChange={setShowInactive}

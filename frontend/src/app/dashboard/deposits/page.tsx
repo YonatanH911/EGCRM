@@ -12,6 +12,8 @@ import SortControl from '@/components/SortControl';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 import InactiveToggle from '@/components/InactiveToggle';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
+import DateFilterControl from '@/components/DateFilterControl';
+import { createdDateField, initialDateFilter, matchesDateFilter, type DateField } from '@/lib/dateFilters';
 import { csvTable, type CsvColumn } from '@/lib/csvExport';
 
 interface Vault { id: number; name: string; }
@@ -20,7 +22,16 @@ interface Deposit {
     vault: Vault | null; is_confirmation_sent: boolean | null; version: string | null;
     supplier: string | null; received_by: string | null; product_name: string | null; status: string;
     description: string | null; created_at: string; date_report_sent: string | null; is_active?: boolean;
+    date_vaulted?: string | null; date_confirmation_sent?: string | null;
 }
+
+const depositDateFields: DateField<Deposit>[] = [
+    { key: 'date', label: 'Date Received', getDate: deposit => deposit.date },
+    createdDateField,
+    { key: 'date_vaulted', label: 'Date Vaulted', getDate: deposit => deposit.date_vaulted },
+    { key: 'date_confirmation_sent', label: 'Date Confirmation Sent', getDate: deposit => deposit.date_confirmation_sent },
+    { key: 'date_report_sent', label: 'Date Report Sent', getDate: deposit => deposit.date_report_sent },
+];
 
 const formatDepositDate = (date: string | null) => date
     ? new Date(date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
@@ -48,6 +59,7 @@ export default function DepositsPage() {
     const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
     const [showInactive, setShowInactive] = useState(false);
     const [columnFilters, setColumnFilters] = useState<ColumnFilters>({});
+    const [dateFilter, setDateFilter] = useState(() => initialDateFilter('date'));
 
     useEffect(() => {
         const fetchDeposits = async () => {
@@ -81,7 +93,7 @@ export default function DepositsPage() {
             status: deposit.status || 'Open',
             box: deposit.description,
         });
-        return matchesActive && matchesSearch && matchesColumns;
+        return matchesActive && matchesSearch && matchesColumns && matchesDateFilter(deposit, dateFilter, depositDateFields);
     });
 
     const sortedDeposits = [...filteredDeposits].sort((a, b) => {
@@ -121,8 +133,8 @@ export default function DepositsPage() {
             </div>
 
             <div className="rounded-2xl overflow-hidden glass-card">
-                <div className="p-4 flex flex-col sm:flex-row gap-3 border-b border-border-subtle">
-                    <div className="relative flex-1 max-w-sm">
+                <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle p-4">
+                    <div className="relative w-full min-w-0 max-w-sm sm:flex-[1_1_12rem]">
                         <Search className="absolute ltr:left-3 rtl:right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-text" />
                         <input type="text" placeholder="Search by deposit number, supplier, version…"
                             value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
@@ -140,6 +152,7 @@ export default function DepositsPage() {
                             { value: 'date_report_sent', label: 'Date Report Sent' },
                         ]}
                     />
+                    <DateFilterControl value={dateFilter} onChange={setDateFilter} fields={depositDateFields} />
                     <InactiveToggle
                         checked={showInactive}
                         onChange={setShowInactive}

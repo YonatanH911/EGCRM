@@ -39,6 +39,13 @@ export default function ReleaseNotesDropdown() {
 
     const notes = [
         {
+            title: 'Date Filters and Wider Sorting',
+            description: 'Filter your current view by a date field using Before or After, and read full sort labels on desktop and mobile.',
+            icon: CalendarDays,
+            color: 'text-blue-500',
+            bg: 'bg-blue-500/10',
+        },
+        {
             title: 'Export to Excel',
             description: 'Download the dashboard or a CRM list as a CSV using the current view, including its filters and sort order.',
             icon: Download,

@@ -1,6 +1,12 @@
 # EGCRM Release Notes
 
-## Version 0.2.11 (Latest)
+## Version 0.2.12 (Latest)
+
+### Filters and Sorting
+- **Date Filters**: Filter the dashboard and CRM lists by a selected date field using Before or After. Excel exports respect the date filter.
+- **Sort Controls**: Widened the sort control and made longer labels wrap. On phones, the sidebar uses an icon rail to leave more room for the controls.
+
+## Version 0.2.11
 
 ### Exports
 - **Export to Excel**: Download the dashboard or any CRM list as a CSV with the current view's data, filters, and sort order. Hidden fields and action controls are not exported.

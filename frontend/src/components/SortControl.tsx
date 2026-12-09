@@ -28,14 +28,15 @@ export default function SortControl({
     const directionLabel = ascending ? 'Ascending' : 'Descending';
 
     return (
-        <div className="flex w-full items-stretch gap-2 sm:w-auto">
-            <div className="flex min-w-0 flex-1 items-center rounded-xl border border-black/5 bg-black/5 dark:border-white/5 dark:bg-white/5 sm:w-64 sm:flex-none">
-                <span className="flex-shrink-0 px-3 text-lg font-semibold text-muted-text">Sort by</span>
-                <div className="min-w-0 flex-1 border-l border-border-subtle rtl:border-l-0 rtl:border-r">
+        <div className="flex w-full max-w-full flex-wrap items-center gap-2 sm:w-[24rem]">
+            <div className="flex min-w-0 flex-[1_1_11rem] flex-col items-stretch rounded-xl border border-black/5 bg-black/5 dark:border-white/5 dark:bg-white/5 sm:flex-row sm:items-center">
+                <span className="px-2 pt-1 text-base font-semibold text-muted-text sm:shrink-0 sm:px-3 sm:pt-0">Sort by</span>
+                <div className="min-w-0 flex-1 sm:border-s sm:border-border-subtle">
                     <SearchableDropdown
                         value={value}
                         onChange={onChange}
-                        className="min-h-10 px-3 py-2 text-xl text-foreground outline-none"
+                        className="min-h-11 gap-1 px-2 py-2 text-lg text-foreground focus-visible:outline-2 focus-visible:outline-crm-500 sm:gap-2 sm:px-3"
+                        wrapLabels
                         options={options}
                     />
                 </div>

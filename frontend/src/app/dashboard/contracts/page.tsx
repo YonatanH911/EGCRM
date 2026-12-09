@@ -13,6 +13,8 @@ import { ColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 import InactiveToggle from '@/components/InactiveToggle';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
+import DateFilterControl from '@/components/DateFilterControl';
+import { createdDateField, initialDateFilter, matchesDateFilter, type DateField } from '@/lib/dateFilters';
 import { csvTable, type CsvColumn } from '@/lib/csvExport';
 
 interface Account { id: number; name: string; }
@@ -24,6 +26,11 @@ interface Contract {
 }
 
 const thCls = "px-6 py-3.5 ltr:text-left rtl:text-right text-base font-bold text-muted-text uppercase tracking-widest";
+const contractDateFields: DateField<Contract>[] = [
+    createdDateField,
+    { key: 'start_date', label: 'Date Signed', getDate: contract => contract.start_date },
+    { key: 'end_date', label: 'Expiry Date', getDate: contract => contract.end_date },
+];
 
 const contactTypeBadge = { bg: 'rgba(99,102,241,0.15)', color: '#a5b4fc', border: 'rgba(99,102,241,0.25)' };
 
@@ -70,6 +77,7 @@ export default function ContractsPage() {
     const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
     const [showInactive, setShowInactive] = useState(false);
     const [columnFilters, setColumnFilters] = useState<ColumnFilters>({});
+    const [dateFilter, setDateFilter] = useState(initialDateFilter);
 
     useEffect(() => {
         const fetchAll = async () => {
@@ -99,7 +107,7 @@ export default function ContractsPage() {
             value: formatCurrency(contract.value, contract.currency),
             dates: `${formatDate(contract.start_date) || ''} ${formatDate(contract.end_date) || ''}`,
         });
-        return matchesActive && matchesSearch && matchesColumns;
+        return matchesActive && matchesSearch && matchesColumns && matchesDateFilter(contract, dateFilter, contractDateFields);
     });
 
     const sortedContracts = [...filteredContracts].sort((a, b) => {
@@ -148,8 +156,8 @@ export default function ContractsPage() {
 
             <div className="rounded-2xl overflow-hidden glass-card">
                 {/* Toolbar */}
-                <div className="p-4 flex flex-col sm:flex-row gap-3 border-b border-border-subtle">
-                    <div className="relative flex-1 max-w-sm">
+                <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle p-4">
+                    <div className="relative w-full min-w-0 max-w-sm sm:flex-[1_1_12rem]">
                         <Search className="absolute ltr:left-3 rtl:right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-text" />
                         <input type="text" placeholder="Search contracts or accounts…"
                             value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
@@ -167,6 +175,7 @@ export default function ContractsPage() {
                             { value: 'end_date', label: 'Expiry Date' },
                         ]}
                     />
+                    <DateFilterControl value={dateFilter} onChange={setDateFilter} fields={contractDateFields} />
                     <InactiveToggle
                         checked={showInactive}
                         onChange={setShowInactive}
