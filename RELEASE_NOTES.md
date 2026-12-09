@@ -1,6 +1,11 @@
 # EGCRM Release Notes
 
-## Version 0.2.10 (Latest)
+## Version 0.2.11 (Latest)
+
+### Exports
+- **Export to Excel**: Download the dashboard or any CRM list as a CSV with the current view's data, filters, and sort order. Hidden fields and action controls are not exported.
+
+## Version 0.2.10
 
 ### Release Operations
 - **Production Readiness Reports**: Deployments can email a report after a new major or minor release starts. The report checks the served version, CRM login, and whether baseline records or tracked fields have gone missing.

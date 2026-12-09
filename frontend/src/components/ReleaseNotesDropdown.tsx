@@ -4,7 +4,7 @@
 import { useState, useRef, useEffect } from 'react';
 import {
     Bell, X, Sparkles, CheckCircle2, Building2, Filter, Phone, Search, Users,
-    Box, CalendarDays, Database, FolderTree, LayoutGrid,
+    Box, CalendarDays, Database, Download, FolderTree, LayoutGrid,
 } from 'lucide-react';
 import packageInfo from '../../package.json';
 
@@ -38,6 +38,13 @@ export default function ReleaseNotesDropdown() {
     };
 
     const notes = [
+        {
+            title: 'Export to Excel',
+            description: 'Download the dashboard or a CRM list as a CSV using the current view, including its filters and sort order.',
+            icon: Download,
+            color: 'text-teal-500',
+            bg: 'bg-teal-500/10',
+        },
         {
             title: 'Production Readiness Reports',
             description: 'New release series can send an email report covering CRM availability, login, and missing baseline data.',

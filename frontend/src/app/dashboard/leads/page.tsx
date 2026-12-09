@@ -6,6 +6,8 @@ import api from '@/lib/api';
 import { Briefcase, Plus, MoreHorizontal, ArrowRight, DollarSign, Calendar, Search, Loader2 } from 'lucide-react';
 import { usePreferences } from '@/components/PreferencesProvider';
 import SortControl from '@/components/SortControl';
+import ExportToExcelButton from '@/components/ExportToExcelButton';
+import { csvTable, type CsvColumn } from '@/lib/csvExport';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 
 const STATUSES = ['New', 'Contacted', 'Qualified', 'Lost'];
@@ -17,6 +19,13 @@ interface LeadRecord {
     value: number | null;
     created_at: string;
 }
+
+const leadColumns: CsvColumn<LeadRecord>[] = [
+    { key: 'title', label: 'Title', value: lead => lead.title },
+    { key: 'status', label: 'Status', value: lead => lead.status },
+    { key: 'value', label: 'Value', value: lead => lead.value ?? 0 },
+    { key: 'created', label: 'Created', value: lead => new Date(lead.created_at).toLocaleDateString() },
+];
 
 const STATUS_STYLES: Record<string, { top: string; bg: string; badge: string; badgeTxt: string }> = {
     New: { top: '#6366f1', bg: 'rgba(99,102,241,0.06)', badge: 'rgba(99,102,241,0.15)', badgeTxt: '#6366f1' },
@@ -70,7 +79,9 @@ export default function LeadsKanbanPage() {
         return compareSortValues(dateSortValue(a.created_at), dateSortValue(b.created_at), sortDirection);
     });
 
-    const leadsByStatus = (status: string) => sortedLeads.filter((l) => l.status === status);
+    const stages = STATUSES.map(status => ({
+        status, columnLeads: sortedLeads.filter(lead => lead.status === status),
+    }));
 
     return (
         <div className="h-[calc(100vh-8rem)] flex flex-col space-y-5">
@@ -85,7 +96,7 @@ export default function LeadsKanbanPage() {
                         <p className="text-lg text-muted-text">Track and manage your opportunities across stages.</p>
                     </div>
                 </div>
-                <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end xl:flex-nowrap">
+                <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
                     <div className="relative w-full sm:w-56">
                         <Search className={`absolute ${isRTL ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 h-4 w-4 text-muted-text`} />
                         <input type="text" placeholder="Search leads…"
@@ -104,10 +115,15 @@ export default function LeadsKanbanPage() {
                             { value: 'value', label: 'Value' },
                         ]}
                     />
-                    <Link href="/dashboard/leads/new"
-                        className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl bg-crm-500 hover:bg-crm-600 shadow-lg shadow-crm-500/20 whitespace-nowrap transition-transform hover:-translate-y-0.5 duration-200">
-                        <Plus className="w-4 h-4" /> New Lead
-                    </Link>
+                    <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
+                        <ExportToExcelButton filename="leads"
+                            disabled={loading || !stages.some(stage => stage.columnLeads.length > 0)}
+                            getRows={() => csvTable(leadColumns, stages.flatMap(stage => stage.columnLeads))} />
+                        <Link href="/dashboard/leads/new"
+                            className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl bg-crm-500 hover:bg-crm-600 shadow-lg shadow-crm-500/20 whitespace-nowrap transition-transform hover:-translate-y-0.5 duration-200">
+                            <Plus className="w-4 h-4" /> New Lead
+                        </Link>
+                    </div>
                 </div>
             </div>
 
@@ -119,9 +135,8 @@ export default function LeadsKanbanPage() {
                     </div>
                 ) : (
                     <div className="grid min-h-full grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-                        {STATUSES.map(status => {
+                        {stages.map(({ status, columnLeads }) => {
                             const st = STATUS_STYLES[status];
-                            const columnLeads = leadsByStatus(status);
                             const totalValue = columnLeads.reduce((acc, lead) => acc + (lead.value || 0), 0);
 
                             return (

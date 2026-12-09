@@ -10,6 +10,8 @@ import { ColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
 import SortControl from '@/components/SortControl';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 import InactiveToggle from '@/components/InactiveToggle';
+import ExportToExcelButton from '@/components/ExportToExcelButton';
+import { csvTable, type CsvColumn } from '@/lib/csvExport';
 import {
     ACTIVITY_DUE_DATE_OPTIONS,
     ActivityDueDatePeriod,
@@ -31,12 +33,12 @@ function fmt(d: string | null) {
 const thCls = "min-w-0 px-3 py-2 ltr:text-left rtl:text-right text-sm font-semibold text-muted-text uppercase";
 const inputCls = "w-full px-3 py-2 text-xl rounded-lg text-foreground bg-background-subtle border border-border-subtle focus:border-crm-500 focus:outline-none";
 const columns = [
-    { key: 'type', label: 'Type', heading: 'Type', width: '14%' },
-    { key: 'subject', label: 'Subject', heading: 'Subject', width: '33%' },
-    { key: 'regarding', label: 'Regarding', heading: 'Regarding', width: '22%' },
-    { key: 'sentOn', label: 'Sent on', heading: 'Sent', width: '13%' },
-    { key: 'dueDate', label: 'Due Date', heading: 'Due', width: '13%' },
-] as const;
+    { key: 'type', label: 'Type', heading: 'Type', width: '14%', value: activity => activity.task_type?.name || 'Unassigned' },
+    { key: 'subject', label: 'Subject', heading: 'Subject', width: '33%', value: activity => activity.subject },
+    { key: 'regarding', label: 'Regarding', heading: 'Regarding', width: '22%', value: activity => activity.regarding },
+    { key: 'sentOn', label: 'Sent on', heading: 'Sent', width: '13%', value: activity => activity.start_date ? fmt(activity.start_date) : '' },
+    { key: 'dueDate', label: 'Due Date', heading: 'Due', width: '13%', value: activity => activity.due_date ? fmt(activity.due_date) : '' },
+] satisfies (CsvColumn<ActivityRecord> & { heading: string; width: string })[];
 
 // Simple helper to convert hex to rgba with 0.15 opacity for badges
 function hexToRgba(hex: string, alpha: number = 0.15) {
@@ -174,7 +176,7 @@ export default function ActivitiesPage() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-indigo-500 to-purple-500 shadow-lg shadow-indigo-500/20">
                         <Activity className="w-5 h-5 text-white" />
@@ -184,7 +186,10 @@ export default function ActivitiesPage() {
                         <p className="text-lg text-muted-text">{activities.length} total activities</p>
                     </div>
                 </div>
-                <div className="flex gap-3">
+                <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
+                    <ExportToExcelButton filename={showInactive ? 'activities-inactive' : 'activities'}
+                        disabled={loading || sortedActivities.length === 0}
+                        getRows={() => csvTable(columns, sortedActivities)} />
                     <button onClick={() => setIsManageModalOpen(true)}
                         className="flex items-center gap-2 px-4 py-2 text-xl font-semibold text-muted-text border border-border-subtle rounded-xl hover:bg-background-subtle transition-all">
                         <Settings className="w-4 h-4" /> Manage Types

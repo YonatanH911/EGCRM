@@ -11,6 +11,8 @@ import { ColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
 import SortControl from '@/components/SortControl';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 import InactiveToggle from '@/components/InactiveToggle';
+import ExportToExcelButton from '@/components/ExportToExcelButton';
+import { csvTable, type CsvColumn } from '@/lib/csvExport';
 
 interface Vault { id: number; name: string; }
 interface Deposit {
@@ -25,15 +27,15 @@ const formatDepositDate = (date: string | null) => date
     : '';
 
 const depositColumns = [
-    { key: 'productName', label: 'Product Name', icon: Package },
-    { key: 'version', label: 'Version', icon: Tag },
-    { key: 'date', label: 'Date Received', icon: Calendar },
-    { key: 'supplier', label: 'Supplier', icon: User },
-    { key: 'vault', label: 'Vault', icon: Shield },
-    { key: 'box', label: 'Box', icon: Box },
-    { key: 'depositNumber', label: 'Deposit number', icon: Landmark },
-    { key: 'status', label: 'Verification Status', icon: CheckSquare },
-];
+    { key: 'productName', label: 'Product Name', icon: Package, value: deposit => deposit.product_name },
+    { key: 'version', label: 'Version', icon: Tag, value: deposit => deposit.version },
+    { key: 'date', label: 'Date Received', icon: Calendar, value: deposit => formatDepositDate(deposit.date) },
+    { key: 'supplier', label: 'Supplier', icon: User, value: deposit => deposit.supplier },
+    { key: 'vault', label: 'Vault', icon: Shield, value: deposit => deposit.vault?.name },
+    { key: 'box', label: 'Box', icon: Box, value: deposit => deposit.description },
+    { key: 'depositNumber', label: 'Deposit number', icon: Landmark, value: deposit => deposit.reference_number },
+    { key: 'status', label: 'Verification Status', icon: CheckSquare, value: deposit => deposit.status || 'Open' },
+] satisfies (CsvColumn<Deposit> & { icon: typeof Package })[];
 
 const thCls = "px-3 py-3.5 ltr:text-left rtl:text-right text-base font-bold text-muted-text uppercase tracking-widest";
 const tdCls = "px-3 py-3.5";
@@ -106,11 +108,16 @@ export default function DepositsPage() {
                         <p className="text-lg text-muted-text">Track software and hardware deposits in secure vaults.</p>
                     </div>
                 </div>
-                <Link href="/dashboard/deposits/new"
-                    className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 duration-200"
-                    style={{ background: 'linear-gradient(135deg, #6366f1, #3b82f6)' }}>
-                    <Plus className="w-4 h-4" /> New Deposit
-                </Link>
+                <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
+                    <ExportToExcelButton filename={showInactive ? 'deposits-inactive' : 'deposits'}
+                        disabled={loading || sortedDeposits.length === 0}
+                        getRows={() => csvTable(depositColumns, sortedDeposits)} />
+                    <Link href="/dashboard/deposits/new"
+                        className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 duration-200"
+                        style={{ background: 'linear-gradient(135deg, #6366f1, #3b82f6)' }}>
+                        <Plus className="w-4 h-4" /> New Deposit
+                    </Link>
+                </div>
             </div>
 
             <div className="rounded-2xl overflow-hidden glass-card">

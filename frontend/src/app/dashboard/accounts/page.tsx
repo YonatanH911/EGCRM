@@ -11,12 +11,33 @@ import ColumnFilter from '@/components/ColumnFilter';
 import { ColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 import InactiveToggle from '@/components/InactiveToggle';
+import ExportToExcelButton from '@/components/ExportToExcelButton';
+import { csvTable, type CsvColumn } from '@/lib/csvExport';
+
+interface Account {
+    id: number;
+    name: string;
+    website: string | null;
+    street: string | null;
+    city: string | null;
+    country: string | null;
+    created_at: string;
+    is_active?: boolean;
+}
 
 const thCls = "px-6 py-3.5 ltr:text-left rtl:text-right text-base font-bold text-muted-text uppercase tracking-widest";
 const tdCls = "px-6 py-4 whitespace-nowrap";
+const accountColumns: CsvColumn<Account>[] = [
+    { key: 'name', label: 'Account Name', value: account => account.name || 'Unnamed' },
+    { key: 'website', label: 'Website', value: account => account.website },
+    { key: 'street', label: 'Street', value: account => account.street },
+    { key: 'city', label: 'City', value: account => account.city },
+    { key: 'country', label: 'Country', value: account => account.country },
+    { key: 'created', label: 'Created', value: account => new Date(account.created_at).toLocaleDateString() },
+];
 
 export default function AccountsPage() {
-    const [accounts, setAccounts] = useState<any[]>([]);
+    const [accounts, setAccounts] = useState<Account[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [sortBy, setSortBy] = useState('created_at');
@@ -84,11 +105,16 @@ export default function AccountsPage() {
                         <p className="text-lg text-muted-text">Manage client organizations and companies.</p>
                     </div>
                 </div>
-                <Link href="/dashboard/accounts/new"
-                    className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl shadow-lg transition-all duration-200"
-                    style={{ background: 'linear-gradient(135deg, #6366f1, #3b82f6)' }}>
-                    <Plus className="w-4 h-4" /> Add Account
-                </Link>
+                <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
+                    <ExportToExcelButton filename={showInactive ? 'accounts-inactive' : 'accounts'}
+                        disabled={loading || sortedAccounts.length === 0}
+                        getRows={() => csvTable(accountColumns, sortedAccounts)} />
+                    <Link href="/dashboard/accounts/new"
+                        className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl shadow-lg transition-all duration-200"
+                        style={{ background: 'linear-gradient(135deg, #6366f1, #3b82f6)' }}>
+                        <Plus className="w-4 h-4" /> Add Account
+                    </Link>
+                </div>
             </div>
 
             <div className="rounded-2xl overflow-hidden glass-card">
@@ -133,25 +159,18 @@ export default function AccountsPage() {
                         <table className="min-w-full">
                             <thead className="border-b border-border-subtle bg-black/5 dark:bg-white/5">
                                 <tr>
-                                    {[
-                                        { key: 'name', label: 'Account Name' },
-                                        { key: 'website', label: 'Website' },
-                                        { key: 'street', label: 'Street' },
-                                        { key: 'city', label: 'City' },
-                                        { key: 'country', label: 'Country' },
-                                    ].map(column => (
+                                    {accountColumns.map(column => (
                                         <th key={column.key} scope="col" className={thCls}>
                                             <div className="flex items-center gap-1.5">
                                                 <span>{column.label}</span>
-                                                <ColumnFilter
+                                                {column.key !== 'created' && <ColumnFilter
                                                     label={column.label}
                                                     value={columnFilters[column.key] || ''}
                                                     onChange={value => setColumnFilters(current => ({ ...current, [column.key]: value }))}
-                                                />
+                                                />}
                                             </div>
                                         </th>
                                     ))}
-                                    <th scope="col" className={thCls}>Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border-subtle">
