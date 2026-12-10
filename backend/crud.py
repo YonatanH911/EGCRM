@@ -135,6 +135,37 @@ def update_lead_status(db: Session, lead_id: int, status: models.LeadStatus):
         db.refresh(db_lead)
     return db_lead
 
+# --- Opportunities ---
+def get_opportunities(db: Session, skip: int = 0, limit: int = 10000):
+    return db.query(models.Opportunity).options(
+        joinedload(models.Opportunity.contact), joinedload(models.Opportunity.account),
+        joinedload(models.Opportunity.potential_customer_contact),
+        joinedload(models.Opportunity.potential_customer_account),
+    ).order_by(models.Opportunity.id).offset(skip).limit(limit).all()
+
+
+def get_opportunity(db: Session, opportunity_id: int):
+    return db.get(models.Opportunity, opportunity_id)
+
+
+def create_opportunity(db: Session, opportunity: schemas.OpportunityCreate):
+    record = models.Opportunity(**opportunity.model_dump())
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return record
+
+
+def update_opportunity(db: Session, record: models.Opportunity, opportunity: schemas.OpportunityCreate):
+    # Older clients do not send stage details; keep those values unless explicitly edited.
+    omitted_stage_fields = schemas.OpportunityStageDetails.model_fields.keys() - opportunity.model_fields_set
+    for key, value in opportunity.model_dump(exclude=omitted_stage_fields).items():
+        setattr(record, key, value)
+    db.commit()
+    db.refresh(record)
+    return record
+
+
 # --- Contracts ---
 def _sync_contract_account_titles(db: Session, data: dict, contract=None):
     for id_field, title_field in (

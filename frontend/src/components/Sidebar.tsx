@@ -11,7 +11,7 @@ const navItems = [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     { name: 'Accounts', href: '/dashboard/accounts', icon: Building2 },
     { name: 'Contacts', href: '/dashboard/contacts', icon: Users },
-    { name: 'Leads', href: '/dashboard/leads', icon: Briefcase },
+    { name: 'Opportunities', href: '/dashboard/opportunities', icon: Briefcase },
     { name: 'Contracts', href: '/dashboard/contracts', icon: FileText },
     { name: 'Activities', href: '/dashboard/activities', icon: Activity },
     { name: 'Vaults', href: '/dashboard/vaults', icon: Shield },

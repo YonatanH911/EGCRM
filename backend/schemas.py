@@ -1,6 +1,7 @@
-from pydantic import BaseModel, EmailStr, model_validator
-from typing import Optional, List, Any
-from datetime import datetime
+from pydantic import BaseModel, EmailStr, Field, model_validator
+from typing import Optional, List, Any, Literal
+from datetime import date, datetime
+from decimal import Decimal
 from models import LeadStatus, UserRole, ContractStatus, VaultStatus, DepositStatus
 
 class BaseSchema(BaseModel):
@@ -113,11 +114,88 @@ class LeadCreate(LeadBase):
 class LeadResponse(LeadBase):
     id: int
     created_at: datetime
+    status: Optional[LeadStatus] = None
+    value: Optional[float] = None
     contact: Optional[ContactResponse] = None
     assigned_user: Optional[UserResponse] = None
 
     class Config:
         from_attributes = True
+
+# ----------------- Opportunity Schemas -----------------
+OpportunityCompletion = Literal["mark complete", "completed"]
+
+
+class OpportunityStageDetails(BaseSchema):
+    customer_need: Optional[str] = Field(default=None, max_length=10000)
+    proposed_solution: Optional[str] = Field(default=None, max_length=10000)
+    stakeholders_status: Optional[OpportunityCompletion] = None
+    competitors_status: Optional[OpportunityCompletion] = None
+    pursuit_team_status: Optional[OpportunityCompletion] = None
+    develop_proposal_status: Optional[OpportunityCompletion] = None
+    internal_review_status: Optional[OpportunityCompletion] = None
+    present_proposal_status: Optional[OpportunityCompletion] = None
+    final_proposal_status: Optional[OpportunityCompletion] = None
+    present_final_proposal_status: Optional[OpportunityCompletion] = None
+    decision_date: Optional[date] = None
+    thank_you_status: Optional[OpportunityCompletion] = None
+    debrief_status: Optional[OpportunityCompletion] = None
+
+
+class OpportunityCreate(OpportunityStageDetails):
+    topic: str = Field(min_length=1, max_length=255)
+    stage: Literal["Qualify", "Develop", "Propose", "Close"] = "Qualify"
+    contact_id: Optional[int] = None
+    account_id: Optional[int] = None
+    potential_customer_contact_id: Optional[int] = None
+    potential_customer_account_id: Optional[int] = None
+    estimated_close_date: Optional[date] = None
+    estimated_revenue: Optional[Decimal] = Field(default=None, ge=0, max_digits=15, decimal_places=2)
+    rating: Optional[Literal["Hot", "Warm", "Cold"]] = None
+    email: Optional[EmailStr] = Field(default=None, max_length=254)
+    purchase_timeframe: Optional[Literal["Immediate", "This Quarter", "Next Quarter", "This Year", "Unknown"]] = None
+    currency: Optional[Literal["EUR", "ILS", "GBP", "USD"]] = None
+    budget_amount: Optional[Decimal] = Field(default=None, ge=0, max_digits=15, decimal_places=2)
+    purchase_process: Optional[Literal["individual", "committee", "unknown"]] = None
+    description: Optional[str] = None
+
+    @model_validator(mode="after")
+    def validate_customer(self):
+        if self.potential_customer_contact_id is not None and self.potential_customer_account_id is not None:
+            raise ValueError("Potential Customer can be a contact or an account, not both.")
+        return self
+
+
+class OpportunityContact(BaseModel):
+    id: int
+    first_name: str
+    last_name: str
+    email: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class OpportunityAccount(BaseModel):
+    id: int
+    name: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class OpportunityResponse(OpportunityCreate):
+    id: int
+    created_at: datetime
+    email: Optional[str] = None
+    contact: Optional[OpportunityContact] = None
+    account: Optional[OpportunityAccount] = None
+    potential_customer_contact: Optional[OpportunityContact] = None
+    potential_customer_account: Optional[OpportunityAccount] = None
+
+    class Config:
+        from_attributes = True
+
 
 # ----------------- Contract Schemas -----------------
 class ContractBase(BaseSchema):

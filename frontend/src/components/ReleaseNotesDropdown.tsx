@@ -3,7 +3,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import {
-    Bell, X, Sparkles, CheckCircle2, Building2, Filter, Phone, Search, Users,
+    Bell, X, Sparkles, CheckCircle2, Building2, Briefcase, Filter, Phone, Search, Users,
     Box, CalendarDays, Database, Download, FolderTree, LayoutGrid,
 } from 'lucide-react';
 import packageInfo from '../../package.json';
@@ -38,6 +38,20 @@ export default function ReleaseNotesDropdown() {
     };
 
     const notes = [
+        {
+            title: 'Opportunities Workspace',
+            description: 'Manage opportunities in their own list, separate from existing Leads. Open a record to edit General Information, Finances, and Description.',
+            icon: Briefcase,
+            color: 'text-blue-500',
+            bg: 'bg-blue-500/10',
+        },
+        {
+            title: 'Opportunity Stage Checklists',
+            description: 'Develop, Propose, and Close open small popups with notes, completion checklists, and a decision date.',
+            icon: CheckCircle2,
+            color: 'text-emerald-500',
+            bg: 'bg-emerald-500/10',
+        },
         {
             title: 'Deposit Box and Description',
             description: 'Box and Description are separate editable fields. The deposit list, Box filter, and Excel export now show the stored Box value.',

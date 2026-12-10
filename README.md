@@ -203,6 +203,9 @@ Stopping EGCRM does not stop either of those services or change PM2's saved
 boot configuration. For logs use `pm2 logs egcrm-backend` or
 `pm2 logs egcrm-frontend`.
 
+The Opportunities workspace uses a separate table, created when the backend
+starts. It begins empty and does not copy, change, or delete existing leads.
+
 ## Export and Import the Database
 
 Run on the server whose database you want to use. The script reads the

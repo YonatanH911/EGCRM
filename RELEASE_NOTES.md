@@ -1,6 +1,13 @@
 # EGCRM Release Notes
 
-## Version 0.2.14 (Latest)
+## Version 0.3.0 (Latest)
+
+### Opportunities
+- **Separate Opportunities workspace**: The eight-column list supports search, sorting, filters, and Excel export. Existing Leads records are preserved separately and are not copied into Opportunities.
+- **Opportunity forms**: General Information and Finances sit side by side on wide screens, with a full-width Description below. The forms include customer and contact lookups, estimated close date and revenue, and opportunity ratings.
+- **Sales stages**: Develop, Propose, and Close open compact anchored popups. Their notes, checklists, and decision date save independently on the opportunity.
+
+## Version 0.2.14
 
 ### Deposits
 - **Separate Box and Description fields**: Edit each field independently. The Box column, filter, and Excel export now use the stored Box value. A targeted Dynamics import can fill missing values without replacing existing EGCRM data.

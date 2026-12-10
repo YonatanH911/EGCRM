@@ -21,6 +21,7 @@ interface BaseSearchableDropdownProps {
     className?: string;
     disabled?: boolean;
     wrapLabels?: boolean;
+    labelledBy?: string;
 }
 
 type SearchableDropdownProps = BaseSearchableDropdownProps & (
@@ -46,6 +47,7 @@ export default function SearchableDropdown({
     className,
     disabled = false,
     wrapLabels = false,
+    labelledBy,
     multiple = false,
 }: SearchableDropdownProps) {
     const [open, setOpen] = useState(false);
@@ -168,6 +170,7 @@ export default function SearchableDropdown({
                 tabIndex={disabled ? -1 : 0}
                 aria-expanded={open}
                 aria-haspopup="listbox"
+                aria-labelledby={labelledBy}
                 aria-disabled={disabled}
                 onClick={toggleOpen}
                 onKeyDown={event => {

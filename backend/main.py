@@ -8,8 +8,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 import models, schemas, crud, auth
 from database import engine, get_db, SessionLocal
+from migrations.migrate_opportunity_stage_fields import ensure_opportunity_stage_fields
 
-models.Base.metadata.create_all(bind=engine)
+with engine.begin() as connection:
+    models.Base.metadata.create_all(bind=connection)
+    ensure_opportunity_stage_fields(connection)
 with SessionLocal() as db:
     if not db.query(models.TaskType).filter(func.lower(models.TaskType.name) == "billing").first():
         db.add(models.TaskType(name="Billing", color="#16a34a"))
@@ -188,6 +191,46 @@ def update_lead_status(lead_id: int, status: models.LeadStatus, db: Session = De
     if not lead:
         raise HTTPException(status_code=404, detail="Lead not found")
     return lead
+
+# --- Opportunities API ---
+def validate_opportunity_lookups(db: Session, opportunity: schemas.OpportunityCreate):
+    for record_id, model, label in (
+        (opportunity.contact_id, models.Contact, "Contact"),
+        (opportunity.account_id, models.Account, "Account"),
+        (opportunity.potential_customer_contact_id, models.Contact, "Potential Customer"),
+        (opportunity.potential_customer_account_id, models.Account, "Potential Customer"),
+    ):
+        if record_id is not None and db.get(model, record_id) is None:
+            raise HTTPException(status_code=422, detail=f"The selected {label} does not exist.")
+
+
+@app.get("/opportunities", response_model=List[schemas.OpportunityResponse])
+def read_opportunities(skip: int = 0, limit: int = 10000, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    return crud.get_opportunities(db, skip=skip, limit=limit)
+
+
+@app.post("/opportunities", response_model=schemas.OpportunityResponse)
+def create_opportunity(opportunity: schemas.OpportunityCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    validate_opportunity_lookups(db, opportunity)
+    return crud.create_opportunity(db, opportunity)
+
+
+@app.get("/opportunities/{opportunity_id}", response_model=schemas.OpportunityResponse)
+def read_opportunity(opportunity_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    record = crud.get_opportunity(db, opportunity_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    return record
+
+
+@app.put("/opportunities/{opportunity_id}", response_model=schemas.OpportunityResponse)
+def update_opportunity(opportunity_id: int, opportunity: schemas.OpportunityCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    record = crud.get_opportunity(db, opportunity_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    validate_opportunity_lookups(db, opportunity)
+    return crud.update_opportunity(db, record, opportunity)
+
 
 # --- Contracts API ---
 @app.post("/contracts", response_model=schemas.ContractResponse)
