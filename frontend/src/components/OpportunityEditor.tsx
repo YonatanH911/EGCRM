@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Briefcase, Check, Loader2, Save } from 'lucide-react';
+import { ArrowLeft, Briefcase, Check, CreditCard, FileText, Loader2, Save, type LucideIcon } from 'lucide-react';
 import AutoResizeTextarea from '@/components/AutoResizeTextarea';
 import SearchableDropdown, { type DropdownOption } from '@/components/SearchableDropdown';
 import api from '@/lib/api';
@@ -16,10 +16,29 @@ import {
 const listHref = '/dashboard/opportunities';
 const fieldClass = 'block min-h-10 w-full min-w-0 rounded-md border border-border-subtle bg-black/5 px-3 py-2 text-xl text-foreground shadow-sm focus:border-crm-500 focus:ring-crm-500 dark:bg-white/5';
 const labelClass = 'mb-1 block text-xl font-medium text-foreground';
+const panelClass = 'glass-card min-w-0 overflow-hidden rounded-xl border border-border-subtle shadow-sm';
+const fieldGridClass = 'grid min-w-0 grid-cols-1 gap-x-4 gap-y-5 p-6 md:grid-cols-2';
 const timeframeOptions = PURCHASE_TIMEFRAMES.map(value => ({ value, label: value }));
 const currencyOptions = Object.entries(OPPORTUNITY_CURRENCIES).map(([value, { label }]) => ({ value, label }));
 const processOptions = PURCHASE_PROCESSES.map(value => ({ value, label: value }));
 const ratingOptions = OPPORTUNITY_RATINGS.map(value => ({ value, label: value }));
+
+function OpportunitySection({ id, title, icon: Icon, children }: {
+    id: string;
+    title: string;
+    icon: LucideIcon;
+    children: ReactNode;
+}) {
+    return (
+        <section aria-labelledby={id} className={panelClass}>
+            <div className="flex items-center gap-2 border-b border-border-subtle bg-black/5 px-6 py-4 dark:bg-white/5">
+                <Icon className="h-4 w-4 shrink-0 text-indigo-500" aria-hidden="true" />
+                <h2 id={id} className="text-xl font-semibold text-foreground">{title}</h2>
+            </div>
+            {children}
+        </section>
+    );
+}
 
 function OpportunityChoice({ id, label, options, value, onChange, disabled }: {
     id: string;
@@ -169,7 +188,7 @@ export default function OpportunityEditor({ opportunityId }: { opportunityId?: s
     const activeStage = OPPORTUNITY_STAGES.indexOf(form.stage);
 
     return (
-        <div className={`mx-auto w-full min-w-0 space-y-6 ${opportunityId ? 'max-w-4xl' : 'max-w-3xl'}`}>
+        <div className="mx-auto w-full min-w-0 max-w-[1600px] space-y-6">
             <header className="flex items-center gap-4">
                 <Link href={listHref} aria-label="Back to Opportunities" title="Back to Opportunities"
                     className="shrink-0 rounded-full bg-black/5 p-2 text-muted-text transition-colors hover:bg-black/10 hover:text-foreground dark:bg-white/5 dark:hover:bg-white/10">
@@ -189,9 +208,9 @@ export default function OpportunityEditor({ opportunityId }: { opportunityId?: s
             ) : loadError ? (
                 <p role="alert" className="border-y border-border-subtle py-5 text-lg text-red-500">{loadError}</p>
             ) : (
-                <form onSubmit={save} className="glass-card overflow-hidden rounded-xl border border-border-subtle shadow-sm">
-                    <fieldset disabled={saving} className="min-w-0">
-                        <ol aria-label="Opportunity progress" className="grid grid-cols-4 border-b border-border-subtle bg-black/5 dark:bg-white/5">
+                <form onSubmit={save} className="space-y-5">
+                    <fieldset disabled={saving} className="min-w-0 space-y-5">
+                        <ol aria-label="Opportunity progress" className={`${panelClass} grid grid-cols-4 bg-black/5 dark:bg-white/5`}>
                             {OPPORTUNITY_STAGES.map((stage, index) => (
                                 <li key={stage} className="min-w-0 border-e border-border-subtle last:border-e-0">
                                     <button type="button" aria-current={index === activeStage ? 'step' : undefined}
@@ -206,46 +225,57 @@ export default function OpportunityEditor({ opportunityId }: { opportunityId?: s
                             ))}
                         </ol>
 
-                        <div className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-6 p-6 sm:grid-cols-2 sm:p-8">
-                            <h2 className="border-b border-border-subtle pb-2 text-3xl font-medium text-foreground sm:col-span-2">General Information</h2>
-                            <div className="min-w-0">
-                                <label htmlFor="opportunity-topic" className={labelClass}>Topic</label>
-                                <input id="opportunity-topic" required maxLength={255} value={form.topic} onChange={event => update('topic', event.target.value)} className={fieldClass} />
-                            </div>
-                            <OpportunityChoice id="opportunity-customer-label" label="Potential Customer" options={customerOptions}
-                                value={form.customer} onChange={value => update('customer', value)} disabled={saving} />
-                            <div className="min-w-0">
-                                <label htmlFor="opportunity-close-date" className={labelClass}>Est. close date</label>
-                                <input id="opportunity-close-date" type="date" value={form.closeDate} onChange={event => update('closeDate', event.target.value)} className={fieldClass} />
-                            </div>
-                            <AmountField id="opportunity-revenue" label="Est. Revenue" currency={form.currency}
-                                value={form.revenue} onChange={value => update('revenue', value)} />
-                            <OpportunityChoice id="opportunity-contact-label" label="Contact" options={contactOptions}
-                                value={form.contact} onChange={value => update('contact', value)} disabled={saving} />
-                            <OpportunityChoice id="opportunity-account-label" label="Account" options={accountOptions}
-                                value={form.account} onChange={value => update('account', value)} disabled={saving} />
-                            <OpportunityChoice id="opportunity-rating-label" label="Rating" options={ratingOptions}
-                                value={form.rating} onChange={value => update('rating', value)} disabled={saving} />
-                            <div className="min-w-0">
-                                <label htmlFor="opportunity-email" className={labelClass}>Email</label>
-                                <input id="opportunity-email" type="email" maxLength={254} value={form.email} onChange={event => update('email', event.target.value)} className={fieldClass} />
-                            </div>
-                            <OpportunityChoice id="opportunity-timeframe-label" label="Purchase Timeframe" options={timeframeOptions}
-                                value={form.timeframe} onChange={value => update('timeframe', value)} disabled={saving} />
-                            <OpportunityChoice id="opportunity-currency-label" label="Currency" options={currencyOptions}
-                                value={form.currency} onChange={value => update('currency', value as OpportunityCurrency | '')} disabled={saving} />
-                            <AmountField id="opportunity-budget" label="Budget Amount" currency={form.currency}
-                                value={form.budget} onChange={value => update('budget', value)} />
-                            <OpportunityChoice id="opportunity-process-label" label="Purchase Process" options={processOptions}
-                                value={form.process} onChange={value => update('process', value)} disabled={saving} />
-                            <div className="min-w-0 sm:col-span-2">
-                                <label htmlFor="opportunity-description" className="mb-4 block border-b border-border-subtle pb-2 text-3xl font-medium text-foreground">Description</label>
+                        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+                            <OpportunitySection id="opportunity-general-heading" title="General Information" icon={Briefcase}>
+                                <div className={fieldGridClass}>
+                                    <div className="min-w-0">
+                                        <label htmlFor="opportunity-topic" className={labelClass}>Topic</label>
+                                        <input id="opportunity-topic" required maxLength={255} value={form.topic} onChange={event => update('topic', event.target.value)} className={fieldClass} />
+                                    </div>
+                                    <OpportunityChoice id="opportunity-account-label" label="Account" options={accountOptions}
+                                        value={form.account} onChange={value => update('account', value)} disabled={saving} />
+                                    <div className="min-w-0">
+                                        <label htmlFor="opportunity-email" className={labelClass}>Email</label>
+                                        <input id="opportunity-email" type="email" maxLength={254} value={form.email} onChange={event => update('email', event.target.value)} className={fieldClass} />
+                                    </div>
+                                    <OpportunityChoice id="opportunity-contact-label" label="Contact" options={contactOptions}
+                                        value={form.contact} onChange={value => update('contact', value)} disabled={saving} />
+                                    <div className="min-w-0">
+                                        <label htmlFor="opportunity-close-date" className={labelClass}>Est. close date</label>
+                                        <input id="opportunity-close-date" type="date" value={form.closeDate} onChange={event => update('closeDate', event.target.value)} className={fieldClass} />
+                                    </div>
+                                    <OpportunityChoice id="opportunity-rating-label" label="Rating" options={ratingOptions}
+                                        value={form.rating} onChange={value => update('rating', value)} disabled={saving} />
+                                </div>
+                            </OpportunitySection>
+
+                            <OpportunitySection id="opportunity-finances-heading" title="Finances" icon={CreditCard}>
+                                <div className={fieldGridClass}>
+                                    <OpportunityChoice id="opportunity-customer-label" label="Potential Customer" options={customerOptions}
+                                        value={form.customer} onChange={value => update('customer', value)} disabled={saving} />
+                                    <OpportunityChoice id="opportunity-currency-label" label="Currency" options={currencyOptions}
+                                        value={form.currency} onChange={value => update('currency', value as OpportunityCurrency | '')} disabled={saving} />
+                                    <AmountField id="opportunity-revenue" label="Est. Revenue" currency={form.currency}
+                                        value={form.revenue} onChange={value => update('revenue', value)} />
+                                    <AmountField id="opportunity-budget" label="Budget Amount" currency={form.currency}
+                                        value={form.budget} onChange={value => update('budget', value)} />
+                                    <OpportunityChoice id="opportunity-timeframe-label" label="Purchase Timeframe" options={timeframeOptions}
+                                        value={form.timeframe} onChange={value => update('timeframe', value)} disabled={saving} />
+                                    <OpportunityChoice id="opportunity-process-label" label="Purchase Process" options={processOptions}
+                                        value={form.process} onChange={value => update('process', value)} disabled={saving} />
+                                </div>
+                            </OpportunitySection>
+                        </div>
+
+                        <OpportunitySection id="opportunity-description-heading" title="Description" icon={FileText}>
+                            <div className="p-6">
+                                <label htmlFor="opportunity-description" className="sr-only">Description</label>
                                 <AutoResizeTextarea id="opportunity-description" minRows={4} value={form.description} onChange={value => update('description', value)} className={fieldClass} />
                             </div>
-                        </div>
+                        </OpportunitySection>
                     </fieldset>
-                    {saveError && <p role="alert" className="mx-6 mb-4 rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-xl text-red-500 sm:mx-8">{saveError}</p>}
-                    <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border-subtle bg-black/5 px-6 py-4 dark:bg-white/5 sm:px-8 md:bg-transparent dark:md:bg-transparent">
+                    {saveError && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-xl text-red-500">{saveError}</p>}
+                    <div className="flex flex-wrap items-center justify-end gap-3">
                         <Link href={listHref} className="rounded-md border border-border-subtle bg-black/5 px-4 py-2 text-xl font-medium text-foreground shadow-sm transition-colors hover:bg-black/10 focus:ring-2 focus:ring-crm-500 dark:bg-white/5 dark:hover:bg-white/10">Cancel</Link>
                         <button type="submit" disabled={saving} className="inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-emerald-600 px-4 py-2 text-xl font-medium text-white shadow-sm transition-colors hover:bg-emerald-700 focus:ring-2 focus:ring-emerald-500 disabled:opacity-50">
                             {saving ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" /> : <Save className="h-5 w-5 shrink-0" />} Save Opportunity
