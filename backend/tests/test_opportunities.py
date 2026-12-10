@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 import crud
 import models
 import schemas
-from migrations.migrate_opportunity_develop_fields import DEVELOP_COLUMNS, ensure_opportunity_develop_fields
+from migrations.migrate_opportunity_stage_fields import STAGE_COLUMNS, ensure_opportunity_stage_fields
 
 
 class OpportunityTests(unittest.TestCase):
@@ -76,24 +76,55 @@ class OpportunityTests(unittest.TestCase):
             {"potential_customer_contact_id": 1, "potential_customer_account_id": 2},
             {"rating": "Urgent"}, {"budget_amount": "-5.00"}, {"estimated_revenue": "5.001"},
             {"email": "not an email"}, {"stakeholders_status": "pending"}, {"competitors_status": "done"},
+            {"internal_review_status": "pending"}, {"decision_date": "2027-02-30"},
         ):
             with self.subTest(invalid=invalid), self.assertRaises(ValidationError):
                 schemas.OpportunityCreate(topic="Test", **invalid)
 
+    def test_stage_details_survive_other_stage_edits_and_older_clients(self):
+        with Session(self.engine) as db:
+            record = crud.create_opportunity(db, schemas.OpportunityCreate(
+                topic="Pipeline", stage="Develop", customer_need="Existing need",
+            ))
+            crud.update_opportunity(db, record, schemas.OpportunityCreate(
+                topic="Pipeline", stage="Propose", pursuit_team_status="completed",
+                develop_proposal_status="mark complete", internal_review_status="completed",
+                present_proposal_status="mark complete",
+            ))
+            crud.update_opportunity(db, record, schemas.OpportunityCreate(
+                topic="Pipeline", stage="Close", final_proposal_status="completed",
+                present_final_proposal_status="mark complete", decision_date="2027-02-15",
+                thank_you_status="completed", debrief_status="mark complete",
+            ))
+            crud.update_opportunity(db, record, schemas.OpportunityCreate(topic="Renamed", stage="Close"))
+            response = schemas.OpportunityResponse.model_validate(record)
+            self.assertEqual(response.customer_need, "Existing need")
+            self.assertEqual(response.pursuit_team_status, "completed")
+            self.assertEqual(response.develop_proposal_status, "mark complete")
+            self.assertEqual(response.internal_review_status, "completed")
+            self.assertEqual(response.present_proposal_status, "mark complete")
+            self.assertEqual(response.final_proposal_status, "completed")
+            self.assertEqual(response.present_final_proposal_status, "mark complete")
+            self.assertEqual(response.decision_date, date(2027, 2, 15))
+            self.assertEqual(response.thank_you_status, "completed")
+            self.assertEqual(response.debrief_status, "mark complete")
+            crud.update_opportunity(db, record, schemas.OpportunityCreate(topic="Renamed", stage="Close", decision_date=None))
+            self.assertIsNone(record.decision_date)
 
-class OpportunityDevelopMigrationTests(unittest.TestCase):
+
+class OpportunityStageMigrationTests(unittest.TestCase):
     def test_adds_optional_fields_without_changing_existing_records(self):
         engine = create_engine("sqlite://")
         self.addCleanup(engine.dispose)
         with engine.begin() as connection:
-            connection.execute(text("CREATE TABLE opportunities (id INTEGER PRIMARY KEY, topic TEXT, stage TEXT)"))
-            connection.execute(text("INSERT INTO opportunities VALUES (1, 'Existing topic', 'Develop')"))
-            ensure_opportunity_develop_fields(connection)
-            ensure_opportunity_develop_fields(connection)
+            connection.execute(text("CREATE TABLE opportunities (id INTEGER PRIMARY KEY, topic TEXT, stage TEXT, customer_need TEXT)"))
+            connection.execute(text("INSERT INTO opportunities VALUES (1, 'Existing topic', 'Develop', 'Existing need')"))
+            ensure_opportunity_stage_fields(connection)
+            ensure_opportunity_stage_fields(connection)
             columns = {column["name"] for column in inspect(connection).get_columns("opportunities")}
-            self.assertTrue(set(DEVELOP_COLUMNS).issubset(columns))
+            self.assertTrue(set(STAGE_COLUMNS).issubset(columns))
             row = connection.execute(text("SELECT * FROM opportunities")).one()
-            self.assertEqual(tuple(row), (1, "Existing topic", "Develop", None, None, None, None))
+            self.assertEqual(tuple(row), (1, "Existing topic", "Develop", "Existing need") + (None,) * (len(STAGE_COLUMNS) - 1))
 
 
 if __name__ == "__main__":

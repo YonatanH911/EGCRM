@@ -157,7 +157,9 @@ def create_opportunity(db: Session, opportunity: schemas.OpportunityCreate):
 
 
 def update_opportunity(db: Session, record: models.Opportunity, opportunity: schemas.OpportunityCreate):
-    for key, value in opportunity.model_dump().items():
+    # Older clients do not send stage details; keep those values unless explicitly edited.
+    omitted_stage_fields = schemas.OpportunityStageDetails.model_fields.keys() - opportunity.model_fields_set
+    for key, value in opportunity.model_dump(exclude=omitted_stage_fields).items():
         setattr(record, key, value)
     db.commit()
     db.refresh(record)

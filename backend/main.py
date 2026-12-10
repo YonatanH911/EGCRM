@@ -8,11 +8,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 import models, schemas, crud, auth
 from database import engine, get_db, SessionLocal
-from migrations.migrate_opportunity_develop_fields import ensure_opportunity_develop_fields
+from migrations.migrate_opportunity_stage_fields import ensure_opportunity_stage_fields
 
 with engine.begin() as connection:
     models.Base.metadata.create_all(bind=connection)
-    ensure_opportunity_develop_fields(connection)
+    ensure_opportunity_stage_fields(connection)
 with SessionLocal() as db:
     if not db.query(models.TaskType).filter(func.lower(models.TaskType.name) == "billing").first():
         db.add(models.TaskType(name="Billing", color="#16a34a"))

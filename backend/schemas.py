@@ -123,7 +123,26 @@ class LeadResponse(LeadBase):
         from_attributes = True
 
 # ----------------- Opportunity Schemas -----------------
-class OpportunityCreate(BaseSchema):
+OpportunityCompletion = Literal["mark complete", "completed"]
+
+
+class OpportunityStageDetails(BaseSchema):
+    customer_need: Optional[str] = Field(default=None, max_length=10000)
+    proposed_solution: Optional[str] = Field(default=None, max_length=10000)
+    stakeholders_status: Optional[OpportunityCompletion] = None
+    competitors_status: Optional[OpportunityCompletion] = None
+    pursuit_team_status: Optional[OpportunityCompletion] = None
+    develop_proposal_status: Optional[OpportunityCompletion] = None
+    internal_review_status: Optional[OpportunityCompletion] = None
+    present_proposal_status: Optional[OpportunityCompletion] = None
+    final_proposal_status: Optional[OpportunityCompletion] = None
+    present_final_proposal_status: Optional[OpportunityCompletion] = None
+    decision_date: Optional[date] = None
+    thank_you_status: Optional[OpportunityCompletion] = None
+    debrief_status: Optional[OpportunityCompletion] = None
+
+
+class OpportunityCreate(OpportunityStageDetails):
     topic: str = Field(min_length=1, max_length=255)
     stage: Literal["Qualify", "Develop", "Propose", "Close"] = "Qualify"
     contact_id: Optional[int] = None
@@ -139,10 +158,6 @@ class OpportunityCreate(BaseSchema):
     budget_amount: Optional[Decimal] = Field(default=None, ge=0, max_digits=15, decimal_places=2)
     purchase_process: Optional[Literal["individual", "committee", "unknown"]] = None
     description: Optional[str] = None
-    customer_need: Optional[str] = Field(default=None, max_length=10000)
-    proposed_solution: Optional[str] = Field(default=None, max_length=10000)
-    stakeholders_status: Optional[Literal["mark complete", "completed"]] = None
-    competitors_status: Optional[Literal["mark complete", "completed"]] = None
 
     @model_validator(mode="after")
     def validate_customer(self):
