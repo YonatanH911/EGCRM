@@ -9,7 +9,7 @@ import SortControl from '@/components/SortControl';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
 import DateFilterControl from '@/components/DateFilterControl';
 import { createdDateFields, initialDateFilter, matchesDateFilter } from '@/lib/dateFilters';
-import { csvTable, type CsvColumn } from '@/lib/csvExport';
+import { excelTable, type ExcelColumn } from '@/lib/excelExport';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 
 const STATUSES = ['New', 'Contacted', 'Qualified', 'Lost'];
@@ -22,7 +22,7 @@ interface LeadRecord {
     created_at: string;
 }
 
-const leadColumns: CsvColumn<LeadRecord>[] = [
+const leadColumns: ExcelColumn<LeadRecord>[] = [
     { key: 'title', label: 'Title', value: lead => lead.title },
     { key: 'status', label: 'Status', value: lead => lead.status },
     { key: 'value', label: 'Value', value: lead => lead.value ?? 0 },
@@ -102,7 +102,7 @@ export default function LeadsKanbanPage() {
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
                     <ExportToExcelButton filename="leads"
                         disabled={loading || !stages.some(stage => stage.columnLeads.length > 0)}
-                        getRows={() => csvTable(leadColumns, stages.flatMap(stage => stage.columnLeads))} />
+                        getSheets={() => [excelTable('Sales Pipeline', leadColumns, stages.flatMap(stage => stage.columnLeads))]} />
                     <Link href="/dashboard/leads/new"
                         className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl bg-crm-500 hover:bg-crm-600 shadow-lg shadow-crm-500/20 whitespace-nowrap transition-transform hover:-translate-y-0.5 duration-200">
                         <Plus className="w-4 h-4" /> New Lead

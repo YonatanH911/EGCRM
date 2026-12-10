@@ -13,13 +13,13 @@ import InactiveToggle from '@/components/InactiveToggle';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
 import DateFilterControl from '@/components/DateFilterControl';
 import { createdDateFields, initialDateFilter, matchesDateFilter } from '@/lib/dateFilters';
-import { csvTable, type CsvColumn } from '@/lib/csvExport';
+import { excelTable, type ExcelColumn } from '@/lib/excelExport';
 
 interface Vault { id: number; name: string; location: string | null; capacity: string | null; status: string; created_at: string; is_active?: boolean; }
 
 const thCls = "px-6 py-3.5 ltr:text-left rtl:text-right text-base font-bold text-muted-text uppercase tracking-widest";
 const tdCls = "px-6 py-4 whitespace-nowrap";
-const vaultColumns: CsvColumn<Vault>[] = [
+const vaultColumns: ExcelColumn<Vault>[] = [
     { key: 'name', label: 'Name', value: vault => vault.name },
     { key: 'status', label: 'Status', value: vault => vault.status },
     { key: 'location', label: 'Location', value: vault => vault.location },
@@ -106,7 +106,7 @@ export default function VaultsPage() {
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
                     <ExportToExcelButton filename={showInactive ? 'vaults-inactive' : 'vaults'}
                         disabled={loading || sortedVaults.length === 0}
-                        getRows={() => csvTable(vaultColumns, sortedVaults)} />
+                        getSheets={() => [excelTable('Vaults', vaultColumns, sortedVaults)]} />
                     <Link href="/dashboard/vaults/new"
                         className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 duration-200"
                         style={{ background: 'linear-gradient(135deg, #6366f1, #3b82f6)' }}>

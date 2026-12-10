@@ -13,7 +13,7 @@ import InactiveToggle from '@/components/InactiveToggle';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
 import DateFilterControl from '@/components/DateFilterControl';
 import { createdDateField, initialDateFilter, matchesDateFilter, type DateField } from '@/lib/dateFilters';
-import { csvTable, type CsvColumn } from '@/lib/csvExport';
+import { excelTable, type ExcelColumn } from '@/lib/excelExport';
 import {
     ACTIVITY_DUE_DATE_OPTIONS,
     ActivityDueDatePeriod,
@@ -47,7 +47,7 @@ const columns = [
     { key: 'regarding', label: 'Regarding', heading: 'Regarding', width: '22%', value: activity => activity.regarding },
     { key: 'sentOn', label: 'Sent on', heading: 'Sent', width: '13%', value: activity => activity.start_date ? fmt(activity.start_date) : '' },
     { key: 'dueDate', label: 'Due Date', heading: 'Due', width: '13%', value: activity => activity.due_date ? fmt(activity.due_date) : '' },
-] satisfies (CsvColumn<ActivityRecord> & { heading: string; width: string })[];
+] satisfies (ExcelColumn<ActivityRecord> & { heading: string; width: string })[];
 
 // Simple helper to convert hex to rgba with 0.15 opacity for badges
 function hexToRgba(hex: string, alpha: number = 0.15) {
@@ -200,7 +200,7 @@ export default function ActivitiesPage() {
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
                     <ExportToExcelButton filename={showInactive ? 'activities-inactive' : 'activities'}
                         disabled={loading || sortedActivities.length === 0}
-                        getRows={() => csvTable(columns, sortedActivities)} />
+                        getSheets={() => [excelTable('Activities', columns, sortedActivities)]} />
                     <button onClick={() => setIsManageModalOpen(true)}
                         className="flex items-center gap-2 px-4 py-2 text-xl font-semibold text-muted-text border border-border-subtle rounded-xl hover:bg-background-subtle transition-all">
                         <Settings className="w-4 h-4" /> Manage Types

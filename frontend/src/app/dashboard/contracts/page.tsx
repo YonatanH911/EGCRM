@@ -15,7 +15,7 @@ import InactiveToggle from '@/components/InactiveToggle';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
 import DateFilterControl from '@/components/DateFilterControl';
 import { createdDateField, initialDateFilter, matchesDateFilter, type DateField } from '@/lib/dateFilters';
-import { csvTable, type CsvColumn } from '@/lib/csvExport';
+import { excelTable, type ExcelColumn } from '@/lib/excelExport';
 
 interface Account { id: number; name: string; }
 interface Contract {
@@ -58,7 +58,7 @@ const splitContractTitle = (contract: Contract, fallback = '-') => {
     };
 };
 
-const contractColumns: CsvColumn<Contract>[] = [
+const contractColumns: ExcelColumn<Contract>[] = [
     { key: 'beneficiary', label: 'Beneficiary', value: contract => splitContractTitle(contract, '').beneficiaryTitle },
     { key: 'supplier', label: 'Supplier', value: contract => splitContractTitle(contract, '').supplierTitle },
     { key: 'contactType', label: 'Contact Type', value: contract => contract.contact_type || '3-party' },
@@ -145,7 +145,7 @@ export default function ContractsPage() {
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
                     <ExportToExcelButton filename={showInactive ? 'contracts-inactive' : 'contracts'}
                         disabled={loading || sortedContracts.length === 0}
-                        getRows={() => csvTable(contractColumns, sortedContracts)} />
+                        getSheets={() => [excelTable('Contracts', contractColumns, sortedContracts)]} />
                     <Link href="/dashboard/contracts/new"
                         className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 duration-200"
                         style={{ background: 'linear-gradient(135deg, #6366f1, #3b82f6)' }}>
