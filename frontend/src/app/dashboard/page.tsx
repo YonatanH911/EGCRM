@@ -7,7 +7,7 @@ import Link from 'next/link';
 import CopyButton from '@/components/CopyButton';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
 import DateFilterControl from '@/components/DateFilterControl';
-import { csvSections } from '@/lib/csvExport';
+import type { ExcelSheet } from '@/lib/excelExport';
 import { createdDateField, createdDateFields, initialDateFilter, matchesDateFilter, type DateField } from '@/lib/dateFilters';
 import { isActivityOverdue, matchesActivityDueDatePeriod } from '@/lib/activityDueDates';
 
@@ -125,38 +125,42 @@ export default function DashboardOverview() {
         pipelineValue: filteredLeads.reduce((sum, lead) => sum + (lead.value || 0), 0),
     };
 
-    const getExportRows = () => csvSections([
-        [
-            ['Dashboard Overview'],
-            ['Metric', 'Value'],
-            ...STAT_CARDS.map(({ key, label }) => [label, stats[key as keyof typeof stats]]),
-        ],
-        [
-            ['Activities Due Soon', dueSoonActivities.length],
-            ['Subject', 'Type', 'Regarding', 'Due Date'],
-            ...dueSoonActivities.map(activity => [
+    const getExportSheets = (): ExcelSheet[] => [
+        {
+            name: 'Overview',
+            headers: ['Metric', 'Value'],
+            rows: [
+                ...STAT_CARDS.map(({ key, label }) => [label, stats[key as keyof typeof stats]]),
+                ['Activities Due Soon', dueSoonActivities.length],
+                ['Open Deposits', openDeposits.length],
+            ],
+        },
+        {
+            name: 'Activities Due Soon',
+            headers: ['Subject', 'Type', 'Regarding', 'Due Date'],
+            rows: dueSoonActivities.map(activity => [
                 activity.subject,
                 activity.task_type?.name || 'Unassigned',
                 activity.regarding,
                 activity.due_date ? new Date(activity.due_date).toLocaleDateString('en-GB') : '',
             ]),
-        ],
-        [
-            ['Open Deposits', openDeposits.length],
-            ['Product Name', 'Deposit number', 'Supplier', 'Date Received'],
-            ...openDeposits.map(deposit => [
+        },
+        {
+            name: 'Open Deposits',
+            headers: ['Product Name', 'Deposit number', 'Supplier', 'Date Received'],
+            rows: openDeposits.map(deposit => [
                 deposit.product_name || 'Untitled deposit',
                 deposit.reference_number,
                 deposit.supplier,
                 deposit.date ? new Date(deposit.date).toLocaleDateString('en-GB') : '',
             ]),
-        ],
-        [
-            ['Recent Leads'],
-            ['Title', 'Status', 'Value'],
-            ...recentLeads.map(lead => [lead.title, lead.status, lead.value]),
-        ],
-    ]);
+        },
+        {
+            name: 'Recent Leads',
+            headers: ['Title', 'Status', 'Value'],
+            rows: recentLeads.map(lead => [lead.title, lead.status, lead.value]),
+        },
+    ];
 
     if (loading) {
         return (
@@ -179,7 +183,7 @@ export default function DashboardOverview() {
                 </div>
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
                     <DateFilterControl value={dateFilter} onChange={setDateFilter} fields={dashboardDateOptions} />
-                    <ExportToExcelButton filename="dashboard" disabled={loadFailed} getRows={getExportRows} />
+                    <ExportToExcelButton filename="dashboard" disabled={loadFailed} getSheets={getExportSheets} />
                     <Link href="/dashboard/leads"
                         className="flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl transition-all duration-200 shadow-lg"
                         style={{ background: 'linear-gradient(135deg, #6366f1, #3b82f6)' }}>

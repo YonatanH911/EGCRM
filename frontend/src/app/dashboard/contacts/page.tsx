@@ -14,7 +14,7 @@ import InactiveToggle from '@/components/InactiveToggle';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
 import DateFilterControl from '@/components/DateFilterControl';
 import { createdDateFields, initialDateFilter, matchesDateFilter } from '@/lib/dateFilters';
-import { csvTable, type CsvColumn } from '@/lib/csvExport';
+import { excelTable, type ExcelColumn } from '@/lib/excelExport';
 
 interface Contact {
     id: number;
@@ -82,7 +82,7 @@ export default function ContactsPage() {
         return contact.account?.name || fallback;
     };
 
-    const contactColumns: CsvColumn<Contact>[] = [
+    const contactColumns: ExcelColumn<Contact>[] = [
         { key: 'name', label: 'Name', value: contact => [
             `${contact.first_name || ''} ${contact.last_name || ''}`.trim(), contact.job_title,
         ].filter(Boolean).join('\n') },
@@ -154,7 +154,7 @@ export default function ContactsPage() {
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
                     <ExportToExcelButton filename={showInactive ? 'contacts-inactive' : 'contacts'}
                         disabled={loading || sortedContacts.length === 0}
-                        getRows={() => csvTable(contactColumns, sortedContacts)} />
+                        getSheets={() => [excelTable('Contacts', contactColumns, sortedContacts)]} />
                     <Link href="/dashboard/contacts/new"
                         className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 duration-200"
                         style={{ background: 'linear-gradient(135deg, #6366f1, #3b82f6)' }}>

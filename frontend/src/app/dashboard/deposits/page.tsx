@@ -14,7 +14,7 @@ import InactiveToggle from '@/components/InactiveToggle';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
 import DateFilterControl from '@/components/DateFilterControl';
 import { createdDateField, initialDateFilter, matchesDateFilter, type DateField } from '@/lib/dateFilters';
-import { csvTable, type CsvColumn } from '@/lib/csvExport';
+import { excelTable, type ExcelColumn } from '@/lib/excelExport';
 
 interface Vault { id: number; name: string; }
 interface Deposit {
@@ -46,7 +46,7 @@ const depositColumns = [
     { key: 'box', label: 'Box', icon: Box, value: deposit => deposit.description },
     { key: 'depositNumber', label: 'Deposit number', icon: Landmark, value: deposit => deposit.reference_number },
     { key: 'status', label: 'Verification Status', icon: CheckSquare, value: deposit => deposit.status || 'Open' },
-] satisfies (CsvColumn<Deposit> & { icon: typeof Package })[];
+] satisfies (ExcelColumn<Deposit> & { icon: typeof Package })[];
 
 const thCls = "px-3 py-3.5 ltr:text-left rtl:text-right text-base font-bold text-muted-text uppercase tracking-widest";
 const tdCls = "px-3 py-3.5";
@@ -123,7 +123,7 @@ export default function DepositsPage() {
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
                     <ExportToExcelButton filename={showInactive ? 'deposits-inactive' : 'deposits'}
                         disabled={loading || sortedDeposits.length === 0}
-                        getRows={() => csvTable(depositColumns, sortedDeposits)} />
+                        getSheets={() => [excelTable('Deposits', depositColumns, sortedDeposits)]} />
                     <Link href="/dashboard/deposits/new"
                         className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 duration-200"
                         style={{ background: 'linear-gradient(135deg, #6366f1, #3b82f6)' }}>

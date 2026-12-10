@@ -14,7 +14,7 @@ import InactiveToggle from '@/components/InactiveToggle';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
 import DateFilterControl from '@/components/DateFilterControl';
 import { createdDateFields, initialDateFilter, matchesDateFilter } from '@/lib/dateFilters';
-import { csvTable, type CsvColumn } from '@/lib/csvExport';
+import { excelTable, type ExcelColumn } from '@/lib/excelExport';
 
 interface Account {
     id: number;
@@ -29,7 +29,7 @@ interface Account {
 
 const thCls = "px-6 py-3.5 ltr:text-left rtl:text-right text-base font-bold text-muted-text uppercase tracking-widest";
 const tdCls = "px-6 py-4 whitespace-nowrap";
-const accountColumns: CsvColumn<Account>[] = [
+const accountColumns: ExcelColumn<Account>[] = [
     { key: 'name', label: 'Account Name', value: account => account.name || 'Unnamed' },
     { key: 'website', label: 'Website', value: account => account.website },
     { key: 'street', label: 'Street', value: account => account.street },
@@ -111,7 +111,7 @@ export default function AccountsPage() {
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
                     <ExportToExcelButton filename={showInactive ? 'accounts-inactive' : 'accounts'}
                         disabled={loading || sortedAccounts.length === 0}
-                        getRows={() => csvTable(accountColumns, sortedAccounts)} />
+                        getSheets={() => [excelTable('Accounts', accountColumns, sortedAccounts)]} />
                     <Link href="/dashboard/accounts/new"
                         className="inline-flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl shadow-lg transition-all duration-200"
                         style={{ background: 'linear-gradient(135deg, #6366f1, #3b82f6)' }}>

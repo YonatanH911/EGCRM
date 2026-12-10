@@ -1,6 +1,11 @@
 # EGCRM Release Notes
 
-## Version 0.2.12 (Latest)
+## Version 0.2.13 (Latest)
+
+### Exports
+- **Styled Excel Workbooks**: Export the current view to `.xlsx` with blue headers, frozen header rows, and alternating row colors. Dashboard sections are exported to separate tabs.
+
+## Version 0.2.12
 
 ### Filters and Sorting
 - **Date Filters**: Filter the dashboard and CRM lists by a selected date field using Before or After. Excel exports respect the date filter.
