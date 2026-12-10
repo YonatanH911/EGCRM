@@ -1,5 +1,5 @@
-from pydantic import BaseModel, EmailStr, model_validator
-from typing import Optional, List, Any
+from pydantic import BaseModel, EmailStr, Field, model_validator
+from typing import Optional, List, Any, Literal
 from datetime import datetime
 from models import LeadStatus, UserRole, ContractStatus, VaultStatus, DepositStatus
 
@@ -100,9 +100,16 @@ class ContactResponse(ContactBase):
 
 # ----------------- Lead Schemas -----------------
 class LeadBase(BaseSchema):
-    title: str
+    title: str = Field(min_length=1, max_length=255)
     status: LeadStatus = LeadStatus.NEW
-    value: float = 0.0
+    value: Optional[float] = Field(default=None, ge=0, allow_inf_nan=False)
+    name: Optional[str] = Field(default=None, max_length=255)
+    status_reason: Optional[str] = Field(default=None, max_length=100)
+    stage: Optional[Literal["Qualify", "Develop", "Propose", "Close"]] = None
+    purchase_timeframe: Optional[Literal["Immediate", "This Quarter", "Next Quarter", "This Year", "Unknown"]] = None
+    currency: Optional[Literal["EUR", "ILS", "GBP", "USD"]] = None
+    purchase_process: Optional[Literal["individual", "committee", "unknown"]] = None
+    description: Optional[str] = None
     contact_id: Optional[int] = None
     contact_ids: Optional[List[int]] = None
     assigned_to_user_id: Optional[int] = None
@@ -113,6 +120,8 @@ class LeadCreate(LeadBase):
 class LeadResponse(LeadBase):
     id: int
     created_at: datetime
+    status: Optional[LeadStatus] = None
+    value: Optional[float] = None
     contact: Optional[ContactResponse] = None
     assigned_user: Optional[UserResponse] = None
 

@@ -203,6 +203,17 @@ Stopping EGCRM does not stop either of those services or change PM2's saved
 boot configuration. For logs use `pm2 logs egcrm-backend` or
 `pm2 logs egcrm-frontend`.
 
+### Upgrade the Lead Fields
+
+When updating an existing installation to the Dynamics-style Leads page,
+back up the database and run the additive lead migration before restarting
+EGCRM. It does not change existing lead records or import Dynamics data.
+
+```bash
+./backend/venv/bin/python backend/database_backup.py export &&
+(cd backend && ./venv/bin/python -m migrations.migrate_lead_fields)
+```
+
 ## Export and Import the Database
 
 Run on the server whose database you want to use. The script reads the
