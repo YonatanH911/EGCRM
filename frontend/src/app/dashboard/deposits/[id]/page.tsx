@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowLeft, Loader2, Landmark, Shield, Check, Trash2, PowerOff, Power } from 'lucide-react';
 import api from '@/lib/api';
 import SearchableDropdown from '@/components/SearchableDropdown';
+import AutoResizeTextarea from '@/components/AutoResizeTextarea';
 
 interface Account {
     id: number;
@@ -35,6 +36,7 @@ interface DepositForm {
     supplier: string[];
     product_name: string;
     version: string;
+    box: string;
     description: string;
     is_confirmation_sent: boolean;
     confirmation_sent: boolean;
@@ -67,6 +69,7 @@ export default function EditDepositPage() {
         supplier: [],
         product_name: '',
         version: '',
+        box: '',
         description: '',
         is_confirmation_sent: false,
         confirmation_sent: false,
@@ -107,6 +110,7 @@ export default function EditDepositPage() {
 
                     product_name: deposit.product_name || '',
                     version: deposit.version || '',
+                    box: deposit.box || '',
                     description: deposit.description || '',
                     is_confirmation_sent: Boolean(deposit.is_confirmation_sent),
                     confirmation_sent: Boolean(deposit.confirmation_sent),
@@ -136,6 +140,8 @@ export default function EditDepositPage() {
         try {
             const payload = {
                 ...formData,
+                box: formData.box || null,
+                description: formData.description || null,
                 amount: Number(formData.amount),
                 contact_ids: formData.contact_ids.map(Number),
                 vault_ids: formData.vault_ids.map(Number),
@@ -411,13 +417,14 @@ export default function EditDepositPage() {
                                         </div>
                                     </div>
                                     <div>
-                                        <label htmlFor="description" className="block text-xl font-medium text-foreground">Box</label>
+                                        <label htmlFor="box" className="block text-xl font-medium text-foreground">Box</label>
                                         <div className="mt-1">
-                                            <input
-                                                type="text"
-                                                id="description"
-                                                value={formData.description}
-                                                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                                            <textarea
+                                                id="box"
+                                                rows={1}
+                                                maxLength={255}
+                                                value={formData.box}
+                                                onChange={(event) => setFormData(prev => ({ ...prev, box: event.target.value }))}
                                                 className="shadow-sm focus:ring-crm-500 focus:border-crm-500 block w-full sm:text-xl border-border-subtle bg-black/5 dark:bg-white/5 text-foreground rounded-md py-2 px-3 border placeholder-muted-text"
                                             />
                                         </div>
@@ -501,6 +508,13 @@ export default function EditDepositPage() {
 
                         </div>
                     </div>
+                </div>
+
+                <div className="px-6 pb-6 sm:px-8 sm:pb-8">
+                    <label htmlFor="description" className="mb-4 block border-b border-border-subtle pb-2 text-3xl font-medium text-foreground">Description</label>
+                    <AutoResizeTextarea id="description" minRows={4} maxLength={1000} value={formData.description}
+                        onChange={description => setFormData(prev => ({ ...prev, description }))}
+                        className="block w-full rounded-md border border-border-subtle bg-black/5 px-3 py-2 text-xl text-foreground focus:border-crm-500 focus:ring-crm-500 dark:bg-white/5" />
                 </div>
 
                 <div className="bg-black/5 dark:bg-white/5 md:bg-transparent px-6 py-4 border-t border-border-subtle flex items-center justify-between gap-3 sm:px-8">

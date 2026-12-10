@@ -21,7 +21,7 @@ interface Deposit {
     id: number; reference_number: string; date: string | null;
     vault: Vault | null; is_confirmation_sent: boolean | null; version: string | null;
     supplier: string | null; received_by: string | null; product_name: string | null; status: string;
-    description: string | null; created_at: string; date_report_sent: string | null; is_active?: boolean;
+    box: string | null; created_at: string; date_report_sent: string | null; is_active?: boolean;
     date_vaulted?: string | null; date_confirmation_sent?: string | null;
 }
 
@@ -43,7 +43,7 @@ const depositColumns = [
     { key: 'date', label: 'Date Received', icon: Calendar, value: deposit => formatDepositDate(deposit.date) },
     { key: 'supplier', label: 'Supplier', icon: User, value: deposit => deposit.supplier },
     { key: 'vault', label: 'Vault', icon: Shield, value: deposit => deposit.vault?.name },
-    { key: 'box', label: 'Box', icon: Box, value: deposit => deposit.description },
+    { key: 'box', label: 'Box', icon: Box, value: deposit => deposit.box },
     { key: 'depositNumber', label: 'Deposit number', icon: Landmark, value: deposit => deposit.reference_number },
     { key: 'status', label: 'Verification Status', icon: CheckSquare, value: deposit => deposit.status || 'Open' },
 ] satisfies (ExcelColumn<Deposit> & { icon: typeof Package })[];
@@ -81,7 +81,7 @@ export default function DepositsPage() {
             (deposit.version || '').toLowerCase().includes(q) ||
             (deposit.vault?.name || '').toLowerCase().includes(q) ||
             (deposit.received_by || '').toLowerCase().includes(q) ||
-            (deposit.description || '').toLowerCase().includes(q)
+            (deposit.box || '').toLowerCase().includes(q)
         );
         const matchesColumns = matchesColumnFilters(columnFilters, {
             productName: deposit.product_name,
@@ -91,7 +91,7 @@ export default function DepositsPage() {
             vault: deposit.vault?.name,
             depositNumber: deposit.reference_number,
             status: deposit.status || 'Open',
-            box: deposit.description,
+            box: deposit.box,
         });
         return matchesActive && matchesSearch && matchesColumns && matchesDateFilter(deposit, dateFilter, depositDateFields);
     });
@@ -214,7 +214,7 @@ export default function DepositsPage() {
                                         <td className="p-0">
                                             <Link href={href} className={`${tdCls} block`}>
                                                 <span className="block whitespace-pre-wrap break-words text-xl text-muted-text">
-                                                    {deposit.description || dash}
+                                                    {deposit.box || dash}
                                                 </span>
                                             </Link>
                                         </td>

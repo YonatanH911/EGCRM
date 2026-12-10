@@ -1,6 +1,11 @@
 # EGCRM Release Notes
 
-## Version 0.2.13 (Latest)
+## Version 0.2.14 (Latest)
+
+### Deposits
+- **Separate Box and Description fields**: Edit each field independently. The Box column, filter, and Excel export now use the stored Box value. A targeted Dynamics import can fill missing values without replacing existing EGCRM data.
+
+## Version 0.2.13
 
 ### Exports
 - **Styled Excel Workbooks**: Export the current view to `.xlsx` with blue headers, frozen header rows, and alternating row colors. Dashboard sections are exported to separate tabs.

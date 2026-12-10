@@ -39,6 +39,13 @@ export default function ReleaseNotesDropdown() {
 
     const notes = [
         {
+            title: 'Deposit Box and Description',
+            description: 'Box and Description are separate editable fields. The deposit list, Box filter, and Excel export now show the stored Box value.',
+            icon: Box,
+            color: 'text-cyan-500',
+            bg: 'bg-cyan-500/10',
+        },
+        {
             title: 'Styled Excel Workbooks',
             description: 'Export the current view to .xlsx with blue headers, frozen header rows, and separate tabs for dashboard sections.',
             icon: Download,
