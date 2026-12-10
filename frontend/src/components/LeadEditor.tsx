@@ -3,9 +3,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Check, Loader2, Save } from 'lucide-react';
+import { ArrowLeft, Briefcase, Check, Loader2, Save } from 'lucide-react';
 import AutoResizeTextarea from '@/components/AutoResizeTextarea';
-import SearchableDropdown from '@/components/SearchableDropdown';
+import SearchableDropdown, { type DropdownOption } from '@/components/SearchableDropdown';
 import api from '@/lib/api';
 import {
     LEAD_CURRENCIES, LEAD_STAGES, PURCHASE_PROCESSES, PURCHASE_TIMEFRAMES,
@@ -14,8 +14,29 @@ import {
 } from '@/lib/leads';
 
 const listHref = '/dashboard/leads';
-const fieldClass = 'block min-h-10 w-full min-w-0 rounded-md border border-border-subtle bg-background-subtle px-3 py-2 text-lg text-foreground outline-none focus:border-crm-500 focus:ring-2 focus:ring-crm-500/20';
-const labelClass = 'mb-1 block text-lg font-medium text-foreground';
+const fieldClass = 'block min-h-10 w-full min-w-0 rounded-md border border-border-subtle bg-black/5 px-3 py-2 text-xl text-foreground shadow-sm focus:border-crm-500 focus:ring-crm-500 dark:bg-white/5';
+const labelClass = 'mb-1 block text-xl font-medium text-foreground';
+const timeframeOptions = PURCHASE_TIMEFRAMES.map(value => ({ value, label: value }));
+const currencyOptions = Object.entries(LEAD_CURRENCIES).map(([value, { label }]) => ({ value, label }));
+const processOptions = PURCHASE_PROCESSES.map(value => ({ value, label: value }));
+
+function LeadChoice({ id, label, options, value, onChange, disabled }: {
+    id: string;
+    label: string;
+    options: DropdownOption[];
+    value: string;
+    onChange: (value: string) => void;
+    disabled: boolean;
+}) {
+    return (
+        <div className="min-w-0">
+            <span id={id} className={labelClass}>{label}</span>
+            <SearchableDropdown labelledBy={id} value={value} onChange={onChange} className={fieldClass}
+                placeholder={`Select ${label.toLowerCase()}`} wrapLabels disabled={disabled}
+                options={[{ value: '', label: 'Not set' }, ...options]} />
+        </div>
+    );
+}
 
 const blankForm = {
     topic: '', contact: '', stage: 'Qualify' as LeadStage, timeframe: '',
@@ -96,15 +117,18 @@ export default function LeadEditor({ leadId }: { leadId?: string }) {
     const activeStage = LEAD_STAGES.indexOf(form.stage);
 
     return (
-        <div className="mx-auto w-full min-w-0 max-w-5xl">
-            <header className="flex flex-wrap items-start gap-3 pb-5">
+        <div className={`mx-auto w-full min-w-0 space-y-6 ${leadId ? 'max-w-4xl' : 'max-w-3xl'}`}>
+            <header className="flex items-center gap-4">
                 <Link href={listHref} aria-label="Back to Leads" title="Back to Leads"
-                    className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-border-subtle text-muted-text hover:text-foreground">
+                    className="shrink-0 rounded-full bg-black/5 p-2 text-muted-text transition-colors hover:bg-black/10 hover:text-foreground dark:bg-white/5 dark:hover:bg-white/10">
                     <ArrowLeft className="h-5 w-5 rtl:rotate-180" />
                 </Link>
                 <div className="min-w-0 flex-1">
-                    <h1 className="break-words text-3xl font-bold text-foreground sm:text-4xl">{lead?.title || (leadId ? 'Lead' : 'New Lead')}</h1>
-                    {lead && <p className="mt-1 break-words text-lg text-muted-text">{[leadName(lead), leadStatusReason(lead)].filter(Boolean).join(' / ')}</p>}
+                    <h1 className="flex items-center gap-2 text-5xl font-bold text-foreground">
+                        <Briefcase className="h-6 w-6 shrink-0 text-crm-600" />
+                        {leadId ? 'Edit Lead' : 'New Lead'}
+                    </h1>
+                    {lead && <p className="mt-1 break-words text-xl text-muted-text">{[lead.title, leadName(lead), leadStatusReason(lead)].filter(Boolean).join(' / ')}</p>}
                 </div>
             </header>
 
@@ -113,24 +137,25 @@ export default function LeadEditor({ leadId }: { leadId?: string }) {
             ) : loadError ? (
                 <p role="alert" className="border-y border-border-subtle py-5 text-lg text-red-500">{loadError}</p>
             ) : (
-                <form onSubmit={save}>
+                <form onSubmit={save} className="glass-card overflow-hidden rounded-xl border border-border-subtle shadow-sm">
                     <fieldset disabled={saving} className="min-w-0">
-                        <ol aria-label="Lead progress" className="grid grid-cols-4 rounded-md border border-border-subtle bg-background-subtle">
+                        <ol aria-label="Lead progress" className="grid grid-cols-4 border-b border-border-subtle bg-black/5 dark:bg-white/5">
                             {LEAD_STAGES.map((stage, index) => (
                                 <li key={stage} className="min-w-0 border-e border-border-subtle last:border-e-0">
                                     <button type="button" aria-current={index === activeStage ? 'step' : undefined}
                                         onClick={() => update('stage', stage)}
-                                        className={`flex min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 border-b-2 px-1.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-crm-500 sm:flex-row sm:gap-2 sm:text-base ${index === activeStage ? 'border-crm-500 bg-crm-500/10 text-foreground' : 'border-transparent text-muted-text hover:bg-black/5 dark:hover:bg-white/5'}`}>
+                                        className={`flex h-full min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 border-b-2 px-0.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-crm-500 sm:flex-row sm:gap-2 sm:px-1.5 sm:text-lg ${index === activeStage ? 'border-crm-500 bg-crm-500/10 text-crm-600 dark:text-crm-300' : 'border-transparent text-muted-text hover:bg-black/5 dark:hover:bg-white/5'}`}>
                                         <span aria-hidden="true" className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border text-xs ${index <= activeStage ? 'border-crm-500 bg-crm-500 text-white' : 'border-border-subtle'}`}>
                                             {index < activeStage ? <Check className="h-3 w-3" /> : index + 1}
                                         </span>
-                                        <span className="min-w-0 break-words">{stage}</span>
+                                        <span className="min-w-0 max-w-full [overflow-wrap:anywhere]">{stage}</span>
                                     </button>
                                 </li>
                             ))}
                         </ol>
 
-                        <div className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-4 py-6 md:grid-cols-2">
+                        <div className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-6 p-6 sm:grid-cols-2 sm:p-8">
+                            <h2 className="border-b border-border-subtle pb-2 text-3xl font-medium text-foreground sm:col-span-2">General Information</h2>
                             <div className="min-w-0">
                                 <label htmlFor="lead-topic" className={labelClass}>Topic</label>
                                 <input id="lead-topic" required maxLength={255} value={form.topic} onChange={event => update('topic', event.target.value)} className={fieldClass} />
@@ -147,46 +172,31 @@ export default function LeadEditor({ leadId }: { leadId?: string }) {
                                         })),
                                     ]} />
                             </div>
-                            <div>
-                                <label htmlFor="lead-timeframe" className={labelClass}>Purchase Timeframe</label>
-                                <select id="lead-timeframe" value={form.timeframe} onChange={event => update('timeframe', event.target.value)} className={fieldClass}>
-                                    <option value="" />
-                                    {PURCHASE_TIMEFRAMES.map(value => <option key={value}>{value}</option>)}
-                                </select>
-                            </div>
-                            <div>
-                                <label htmlFor="lead-currency" className={labelClass}>Currency</label>
-                                <select id="lead-currency" value={form.currency} onChange={event => update('currency', event.target.value as LeadCurrency | '')} className={fieldClass}>
-                                    <option value="" />
-                                    {Object.entries(LEAD_CURRENCIES).map(([code, { label }]) => <option key={code} value={code}>{label}</option>)}
-                                </select>
-                            </div>
+                            <LeadChoice id="lead-timeframe-label" label="Purchase Timeframe" options={timeframeOptions}
+                                value={form.timeframe} onChange={value => update('timeframe', value)} disabled={saving} />
+                            <LeadChoice id="lead-currency-label" label="Currency" options={currencyOptions}
+                                value={form.currency} onChange={value => update('currency', value as LeadCurrency | '')} disabled={saving} />
                             <div>
                                 <label htmlFor="lead-budget" className={labelClass}>Budget Amount</label>
-                                <div dir="ltr" className="flex min-w-0 items-center rounded-md border border-border-subtle bg-background-subtle focus-within:border-crm-500 focus-within:ring-2 focus-within:ring-crm-500/20">
+                                <div dir="ltr" className="flex min-w-0 items-center rounded-md border border-border-subtle bg-black/5 shadow-sm focus-within:border-crm-500 focus-within:ring-1 focus-within:ring-crm-500 dark:bg-white/5">
                                     <input id="lead-budget" type="number" inputMode="decimal" min="0" step="0.01" value={form.budget}
-                                        onChange={event => update('budget', event.target.value)} className="min-h-10 min-w-0 flex-1 bg-transparent px-3 py-2 text-lg text-foreground outline-none" />
-                                    {form.currency && <span className="border-s border-border-subtle px-3 text-lg text-muted-text">{LEAD_CURRENCIES[form.currency].symbol}</span>}
+                                        onChange={event => update('budget', event.target.value)} className="min-h-10 min-w-0 flex-1 bg-transparent px-3 py-2 text-xl text-foreground outline-none" />
+                                    {form.currency && <span className="border-s border-border-subtle px-3 text-xl text-muted-text">{LEAD_CURRENCIES[form.currency].symbol}</span>}
                                 </div>
                             </div>
-                            <div>
-                                <label htmlFor="lead-process" className={labelClass}>Purchase Process</label>
-                                <select id="lead-process" value={form.process} onChange={event => update('process', event.target.value)} className={fieldClass}>
-                                    <option value="" />
-                                    {PURCHASE_PROCESSES.map(value => <option key={value}>{value}</option>)}
-                                </select>
-                            </div>
-                            <div className="min-w-0 md:col-span-2">
-                                <label htmlFor="lead-description" className={labelClass}>Description</label>
+                            <LeadChoice id="lead-process-label" label="Purchase Process" options={processOptions}
+                                value={form.process} onChange={value => update('process', value)} disabled={saving} />
+                            <div className="min-w-0 sm:col-span-2">
+                                <label htmlFor="lead-description" className="mb-4 block border-b border-border-subtle pb-2 text-3xl font-medium text-foreground">Description</label>
                                 <AutoResizeTextarea id="lead-description" minRows={4} value={form.description} onChange={value => update('description', value)} className={fieldClass} />
                             </div>
                         </div>
                     </fieldset>
-                    {saveError && <p role="alert" className="mb-4 text-lg text-red-500">{saveError}</p>}
-                    <div className="flex flex-wrap justify-end gap-2 border-t border-border-subtle py-4">
-                        <Link href={listHref} className="rounded-md border border-border-subtle px-4 py-2 text-lg text-foreground hover:bg-background-subtle">Cancel</Link>
-                        <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-crm-600 px-4 py-2 text-lg font-semibold text-white hover:bg-crm-700 disabled:opacity-50">
-                            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save Lead
+                    {saveError && <p role="alert" className="mx-6 mb-4 rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-xl text-red-500 sm:mx-8">{saveError}</p>}
+                    <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border-subtle bg-black/5 px-6 py-4 dark:bg-white/5 sm:px-8 md:bg-transparent dark:md:bg-transparent">
+                        <Link href={listHref} className="rounded-md border border-border-subtle bg-black/5 px-4 py-2 text-xl font-medium text-foreground shadow-sm transition-colors hover:bg-black/10 focus:ring-2 focus:ring-crm-500 dark:bg-white/5 dark:hover:bg-white/10">Cancel</Link>
+                        <button type="submit" disabled={saving} className="inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-emerald-600 px-4 py-2 text-xl font-medium text-white shadow-sm transition-colors hover:bg-emerald-700 focus:ring-2 focus:ring-emerald-500 disabled:opacity-50">
+                            {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Save className="h-5 w-5" />} Save Lead
                         </button>
                     </div>
                 </form>
