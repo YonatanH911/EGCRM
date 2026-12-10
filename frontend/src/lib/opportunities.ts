@@ -2,6 +2,7 @@ export const OPPORTUNITY_STAGES = ['Qualify', 'Develop', 'Propose', 'Close'] as 
 export const PURCHASE_TIMEFRAMES = ['Immediate', 'This Quarter', 'Next Quarter', 'This Year', 'Unknown'] as const;
 export const PURCHASE_PROCESSES = ['individual', 'committee', 'unknown'] as const;
 export const OPPORTUNITY_RATINGS = ['Hot', 'Warm', 'Cold'] as const;
+export const DEVELOP_COMPLETION_OPTIONS = ['mark complete', 'completed'] as const;
 export const OPPORTUNITY_CURRENCIES = {
     EUR: { label: 'Euro', symbol: '\u20ac' },
     ILS: { label: 'Sheqel', symbol: '\u20aa' },
@@ -11,6 +12,7 @@ export const OPPORTUNITY_CURRENCIES = {
 
 export type OpportunityStage = (typeof OPPORTUNITY_STAGES)[number];
 export type OpportunityCurrency = keyof typeof OPPORTUNITY_CURRENCIES;
+export type DevelopCompletion = (typeof DEVELOP_COMPLETION_OPTIONS)[number];
 
 export interface OpportunityContact {
     id: number;
@@ -45,6 +47,10 @@ export interface OpportunityRecord {
     budget_amount: string | null;
     purchase_process: string | null;
     description: string | null;
+    customer_need: string | null;
+    proposed_solution: string | null;
+    stakeholders_status: DevelopCompletion | null;
+    competitors_status: DevelopCompletion | null;
     created_at: string;
 }
 

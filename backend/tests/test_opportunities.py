@@ -3,12 +3,13 @@ from datetime import date
 from decimal import Decimal
 
 from pydantic import ValidationError
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session
 
 import crud
 import models
 import schemas
+from migrations.migrate_opportunity_develop_fields import DEVELOP_COLUMNS, ensure_opportunity_develop_fields
 
 
 class OpportunityTests(unittest.TestCase):
@@ -40,6 +41,8 @@ class OpportunityTests(unittest.TestCase):
                 estimated_close_date=date(2027, 2, 1), estimated_revenue="85925.26",
                 budget_amount="50000.01", currency="GBP", rating="Warm", stage="Propose",
                 purchase_timeframe="Next Quarter", purchase_process="committee", description="Notes",
+                customer_need="Need a review\nby next week", proposed_solution="Schedule a review",
+                stakeholders_status="completed", competitors_status="mark complete",
             )
             created = crud.create_opportunity(db, original)
             response = schemas.OpportunityResponse.model_validate(crud.get_opportunities(db)[0])
@@ -52,6 +55,10 @@ class OpportunityTests(unittest.TestCase):
             self.assertEqual(response.email, "sales@example.com")
             self.assertEqual((response.stage, response.rating, response.purchase_timeframe, response.purchase_process, response.description),
                              ("Propose", "Warm", "Next Quarter", "committee", "Notes"))
+            self.assertEqual(response.customer_need, "Need a review\nby next week")
+            self.assertEqual(response.proposed_solution, "Schedule a review")
+            self.assertEqual(response.stakeholders_status, "completed")
+            self.assertEqual(response.competitors_status, "mark complete")
 
             edit = schemas.OpportunityCreate(**(original.model_dump() | {
                 "potential_customer_account_id": None, "potential_customer_contact_id": contact.id,
@@ -62,15 +69,31 @@ class OpportunityTests(unittest.TestCase):
             self.assertEqual(updated.potential_customer_contact.id, contact.id)
             self.assertIsNone(updated.estimated_revenue)
             self.assertEqual(updated.budget_amount, Decimal("50000.01"))
+            self.assertEqual(updated.stakeholders_status, "completed")
 
     def test_rejects_two_customers_invalid_rating_and_invalid_amount(self):
         for invalid in (
             {"potential_customer_contact_id": 1, "potential_customer_account_id": 2},
             {"rating": "Urgent"}, {"budget_amount": "-5.00"}, {"estimated_revenue": "5.001"},
-            {"email": "not an email"},
+            {"email": "not an email"}, {"stakeholders_status": "pending"}, {"competitors_status": "done"},
         ):
             with self.subTest(invalid=invalid), self.assertRaises(ValidationError):
                 schemas.OpportunityCreate(topic="Test", **invalid)
+
+
+class OpportunityDevelopMigrationTests(unittest.TestCase):
+    def test_adds_optional_fields_without_changing_existing_records(self):
+        engine = create_engine("sqlite://")
+        self.addCleanup(engine.dispose)
+        with engine.begin() as connection:
+            connection.execute(text("CREATE TABLE opportunities (id INTEGER PRIMARY KEY, topic TEXT, stage TEXT)"))
+            connection.execute(text("INSERT INTO opportunities VALUES (1, 'Existing topic', 'Develop')"))
+            ensure_opportunity_develop_fields(connection)
+            ensure_opportunity_develop_fields(connection)
+            columns = {column["name"] for column in inspect(connection).get_columns("opportunities")}
+            self.assertTrue(set(DEVELOP_COLUMNS).issubset(columns))
+            row = connection.execute(text("SELECT * FROM opportunities")).one()
+            self.assertEqual(tuple(row), (1, "Existing topic", "Develop", None, None, None, None))
 
 
 if __name__ == "__main__":

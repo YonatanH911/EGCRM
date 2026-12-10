@@ -1,16 +1,16 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Briefcase, Check, CreditCard, FileText, Loader2, Save, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Briefcase, Check, CreditCard, FileText, Loader2, Save, X, type LucideIcon } from 'lucide-react';
 import AutoResizeTextarea from '@/components/AutoResizeTextarea';
 import SearchableDropdown, { type DropdownOption } from '@/components/SearchableDropdown';
 import api from '@/lib/api';
 import {
-    OPPORTUNITY_CURRENCIES, OPPORTUNITY_RATINGS, OPPORTUNITY_STAGES, PURCHASE_PROCESSES, PURCHASE_TIMEFRAMES,
+    DEVELOP_COMPLETION_OPTIONS, OPPORTUNITY_CURRENCIES, OPPORTUNITY_RATINGS, OPPORTUNITY_STAGES, PURCHASE_PROCESSES, PURCHASE_TIMEFRAMES,
     contactName, potentialCustomerName,
-    type OpportunityAccount, type OpportunityContact, type OpportunityCurrency, type OpportunityRecord, type OpportunityStage,
+    type DevelopCompletion, type OpportunityAccount, type OpportunityContact, type OpportunityCurrency, type OpportunityRecord, type OpportunityStage,
 } from '@/lib/opportunities';
 
 const listHref = '/dashboard/opportunities';
@@ -58,10 +58,17 @@ function OpportunityChoice({ id, label, options, value, onChange, disabled }: {
     );
 }
 
+const blankDevelop = {
+    customerNeed: '', proposedSolution: '',
+    stakeholders: 'mark complete' as DevelopCompletion, competitors: 'mark complete' as DevelopCompletion,
+};
+const developTextFields = [['customerNeed', 'Customer Need'], ['proposedSolution', 'Proposed Solution']] as const;
+const developStatusFields = [['stakeholders', 'Identify Stakeholders'], ['competitors', 'Identify Competitors']] as const;
+
 const blankForm = {
     topic: '', customer: '', contact: '', account: '', closeDate: '', revenue: '', rating: '', email: '',
     stage: 'Qualify' as OpportunityStage, timeframe: '', currency: '' as OpportunityCurrency | '',
-    budget: '', process: '', description: '',
+    budget: '', process: '', description: '', develop: blankDevelop,
 };
 
 function includeSelected<T extends { id: number }>(rows: T[], ...selected: (T | null | undefined)[]) {
@@ -97,6 +104,8 @@ export default function OpportunityEditor({ opportunityId }: { opportunityId?: s
     const [contacts, setContacts] = useState<OpportunityContact[]>([]);
     const [accounts, setAccounts] = useState<OpportunityAccount[]>([]);
     const [form, setForm] = useState(blankForm);
+    const developDialog = useRef<HTMLDialogElement>(null);
+    const [developDraft, setDevelopDraft] = useState(blankDevelop);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [loadError, setLoadError] = useState('');
@@ -126,6 +135,11 @@ export default function OpportunityEditor({ opportunityId }: { opportunityId?: s
                         stage: record.stage, timeframe: record.purchase_timeframe ?? '',
                         currency: record.currency ?? '', budget: record.budget_amount ?? '',
                         process: record.purchase_process ?? '', description: record.description ?? '',
+                        develop: {
+                            customerNeed: record.customer_need ?? '', proposedSolution: record.proposed_solution ?? '',
+                            stakeholders: record.stakeholders_status ?? 'mark complete',
+                            competitors: record.competitors_status ?? 'mark complete',
+                        },
                     });
                 }
             } catch {
@@ -154,6 +168,15 @@ export default function OpportunityEditor({ opportunityId }: { opportunityId?: s
         setForm(current => ({ ...current, [key]: value }));
     }
 
+    function selectStage(stage: OpportunityStage) {
+        if (stage === 'Develop') {
+            setDevelopDraft(form.develop);
+            developDialog.current?.showModal();
+        } else {
+            update('stage', stage);
+        }
+    }
+
     async function save(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!form.topic.trim()) {
@@ -173,6 +196,8 @@ export default function OpportunityEditor({ opportunityId }: { opportunityId?: s
             stage: form.stage, purchase_timeframe: form.timeframe || null,
             currency: form.currency || null, budget_amount: form.budget || null,
             purchase_process: form.process || null, description: form.description || null,
+            customer_need: form.develop.customerNeed || null, proposed_solution: form.develop.proposedSolution || null,
+            stakeholders_status: form.develop.stakeholders, competitors_status: form.develop.competitors,
         };
         try {
             if (opportunityId) await api.put(`/opportunities/${opportunityId}`, payload);
@@ -214,7 +239,8 @@ export default function OpportunityEditor({ opportunityId }: { opportunityId?: s
                             {OPPORTUNITY_STAGES.map((stage, index) => (
                                 <li key={stage} className="min-w-0 border-e border-border-subtle last:border-e-0">
                                     <button type="button" aria-current={index === activeStage ? 'step' : undefined}
-                                        onClick={() => update('stage', stage)}
+                                        aria-haspopup={stage === 'Develop' ? 'dialog' : undefined}
+                                        onClick={() => selectStage(stage)}
                                         className={`flex h-full min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 border-b-2 px-0.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-crm-500 sm:flex-row sm:gap-2 sm:px-1.5 sm:text-lg ${index === activeStage ? 'border-crm-500 bg-crm-500/10 text-crm-600 dark:text-crm-300' : 'border-transparent text-muted-text hover:bg-black/5 dark:hover:bg-white/5'}`}>
                                         <span aria-hidden="true" className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border text-xs ${index <= activeStage ? 'border-crm-500 bg-crm-500 text-white' : 'border-border-subtle'}`}>
                                             {index < activeStage ? <Check className="h-3 w-3" /> : index + 1}
@@ -283,6 +309,50 @@ export default function OpportunityEditor({ opportunityId }: { opportunityId?: s
                     </div>
                 </form>
             )}
+            <dialog ref={developDialog} aria-labelledby="opportunity-develop-heading"
+                className="m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] max-w-2xl overflow-y-auto overscroll-contain rounded-lg border border-border-subtle bg-surface text-foreground shadow-xl backdrop:bg-black/40">
+                <form onSubmit={event => {
+                    event.preventDefault();
+                    setForm(current => ({ ...current, stage: 'Develop', develop: developDraft }));
+                    developDialog.current?.close();
+                }}>
+                    <div className="flex items-center justify-between gap-3 border-b border-border-subtle bg-black/5 px-5 py-3 dark:bg-white/5">
+                        <h2 id="opportunity-develop-heading" className="text-xl font-semibold">Develop</h2>
+                        <button type="button" aria-label="Close Develop" title="Close Develop"
+                            onClick={() => developDialog.current?.close()}
+                            className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-muted-text hover:bg-background-subtle focus-visible:outline-2 focus-visible:outline-crm-500">
+                            <X className="h-5 w-5" aria-hidden="true" />
+                        </button>
+                    </div>
+                    <div className="grid min-w-0 gap-x-4 gap-y-4 p-5 sm:grid-cols-2">
+                        {developTextFields.map(([key, label]) => (
+                            <div key={key} className="min-w-0 sm:col-span-2">
+                                <label htmlFor={`develop-${key}`} className={labelClass}>{label}</label>
+                                <textarea id={`develop-${key}`} rows={3} maxLength={10000} className={`${fieldClass} resize-y`}
+                                    value={developDraft[key]} onChange={event => setDevelopDraft(current => ({ ...current, [key]: event.target.value }))} />
+                            </div>
+                        ))}
+                        {developStatusFields.map(([key, label]) => (
+                            <div key={key} className="min-w-0">
+                                <label htmlFor={`develop-${key}`} className={labelClass}>{label}</label>
+                                <select id={`develop-${key}`} className={`${fieldClass} [color-scheme:light] dark:[color-scheme:dark]`}
+                                    value={developDraft[key]} onChange={event => setDevelopDraft(current => ({ ...current, [key]: event.target.value as DevelopCompletion }))}>
+                                    {DEVELOP_COMPLETION_OPTIONS.map(option => <option key={option} value={option}>{option}</option>)}
+                                </select>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="flex flex-wrap justify-end gap-2 border-t border-border-subtle px-5 py-3">
+                        <button type="button" onClick={() => developDialog.current?.close()}
+                            className="rounded-md border border-border-subtle bg-black/5 px-4 py-2 text-lg font-medium hover:bg-black/10 dark:bg-white/5 dark:hover:bg-white/10">
+                            Cancel
+                        </button>
+                        <button type="submit" className="rounded-md bg-crm-600 px-4 py-2 text-lg font-semibold text-white hover:bg-crm-700">
+                            Apply
+                        </button>
+                    </div>
+                </form>
+            </dialog>
         </div>
     );
 }

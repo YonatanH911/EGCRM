@@ -139,6 +139,10 @@ class OpportunityCreate(BaseSchema):
     budget_amount: Optional[Decimal] = Field(default=None, ge=0, max_digits=15, decimal_places=2)
     purchase_process: Optional[Literal["individual", "committee", "unknown"]] = None
     description: Optional[str] = None
+    customer_need: Optional[str] = Field(default=None, max_length=10000)
+    proposed_solution: Optional[str] = Field(default=None, max_length=10000)
+    stakeholders_status: Optional[Literal["mark complete", "completed"]] = None
+    competitors_status: Optional[Literal["mark complete", "completed"]] = None
 
     @model_validator(mode="after")
     def validate_customer(self):

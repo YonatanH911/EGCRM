@@ -200,6 +200,10 @@ class Opportunity(Base):
     budget_amount = Column(Numeric(15, 2))
     purchase_process = Column(String(20))
     description = Column(Text)
+    customer_need = Column(Text)
+    proposed_solution = Column(Text)
+    stakeholders_status = Column(String(20))
+    competitors_status = Column(String(20))
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
     contact = relationship("Contact", foreign_keys=[contact_id])

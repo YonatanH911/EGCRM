@@ -44,7 +44,8 @@ FIELDS = {
     "vaults": ("name",),
     "leads": (),
     "opportunities": ("topic", "stage", "account_id", "contact_id", "potential_customer_account_id",
-                      "potential_customer_contact_id", "estimated_close_date", "estimated_revenue", "email"),
+                      "potential_customer_contact_id", "estimated_close_date", "estimated_revenue", "email",
+                      "customer_need", "proposed_solution", "stakeholders_status", "competitors_status"),
     "task-types": ("name",),
 }
 
