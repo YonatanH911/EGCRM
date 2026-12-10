@@ -10,7 +10,7 @@ import DateFilterControl from '@/components/DateFilterControl';
 import type { ExcelSheet } from '@/lib/excelExport';
 import { createdDateField, createdDateFields, initialDateFilter, matchesDateFilter, type DateField } from '@/lib/dateFilters';
 import { isActivityOverdue, matchesActivityDueDatePeriod } from '@/lib/activityDueDates';
-import { formatLeadBudget, leadStatusReason, type LeadCurrency, type LeadRecord } from '@/lib/leads';
+import { formatOpportunityAmount, type OpportunityCurrency, type OpportunityRecord } from '@/lib/opportunities';
 
 interface DashboardDeposit {
     id: number;
@@ -55,7 +55,7 @@ const dashboardActivityFields = [createdDateField, activitySentDate, activityDue
 const STAT_CARDS = [
     { key: 'accounts', label: 'Total Accounts', icon: Building, gradient: 'from-blue-600 to-cyan-500', glow: 'rgba(59,130,246,0.25)' },
     { key: 'contacts', label: 'Total Contacts', icon: Users2, gradient: 'from-violet-600 to-purple-500', glow: 'rgba(139,92,246,0.25)' },
-    { key: 'leads', label: 'Total Leads', icon: Briefcase, gradient: 'from-amber-500 to-orange-500', glow: 'rgba(245,158,11,0.25)' },
+    { key: 'opportunities', label: 'Total Opportunities', icon: Briefcase, gradient: 'from-amber-500 to-orange-500', glow: 'rgba(245,158,11,0.25)' },
     { key: 'pipelineValue', label: 'Est. Pipeline Value', icon: DollarSign, gradient: 'from-emerald-500 to-teal-500', glow: 'rgba(16,185,129,0.25)' },
 ] as const;
 
@@ -64,7 +64,7 @@ export default function DashboardOverview() {
     const [contacts, setContacts] = useState<CreatedRecord[]>([]);
     const [loading, setLoading] = useState(true);
     const [loadFailed, setLoadFailed] = useState(false);
-    const [leads, setLeads] = useState<LeadRecord[]>([]);
+    const [opportunities, setOpportunities] = useState<OpportunityRecord[]>([]);
     const [deposits, setDeposits] = useState<DashboardDeposit[]>([]);
     const [activities, setActivities] = useState<DashboardActivity[]>([]);
     const [dateFilter, setDateFilter] = useState(initialDateFilter);
@@ -72,16 +72,16 @@ export default function DashboardOverview() {
     useEffect(() => {
         const fetchDashboardData = async () => {
             try {
-                const [accRes, conRes, leadRes, depositRes, activityRes] = await Promise.all([
+                const [accRes, conRes, opportunityRes, depositRes, activityRes] = await Promise.all([
                     api.get('/accounts'),
                     api.get('/contacts'),
-                    api.get('/leads'),
+                    api.get('/opportunities'),
                     api.get('/deposits'),
                     api.get('/activities', { params: { limit: 10000 } }),
                 ]);
                 setAccounts((accRes.data as CreatedRecord[]).map(({ created_at }) => ({ created_at })));
                 setContacts((conRes.data as CreatedRecord[]).map(({ created_at }) => ({ created_at })));
-                setLeads(leadRes.data);
+                setOpportunities(opportunityRes.data);
                 setDeposits(
                     (depositRes.data as DashboardDeposit[])
                         .filter(deposit => deposit.status === 'Open' && deposit.is_active !== false)
@@ -107,21 +107,23 @@ export default function DashboardOverview() {
         return !fields.some(field => field.key === dateFilter.field) || matchesDateFilter(row, dateFilter, fields);
     }
 
-    const filteredLeads = leads.filter(lead => matchesSection(lead, createdDateFields));
-    const recentLeads = filteredLeads.slice(-5).reverse();
+    const filteredOpportunities = opportunities.filter(opportunity => matchesSection(opportunity, createdDateFields));
+    const recentOpportunities = filteredOpportunities.slice(-5).reverse();
     const openDeposits = deposits.filter(deposit => matchesSection(deposit, dashboardDepositFields));
     const dueSoonActivities = activities.filter(activity => matchesSection(activity, dashboardActivityFields));
-    const budgets = new Map<LeadCurrency | null, number>();
-    for (const lead of filteredLeads) {
-        if (lead.value != null) budgets.set(lead.currency, (budgets.get(lead.currency) ?? 0) + lead.value);
+    const revenues = new Map<OpportunityCurrency | null, number>();
+    for (const opportunity of filteredOpportunities) {
+        if (opportunity.estimated_revenue != null) {
+            revenues.set(opportunity.currency, (revenues.get(opportunity.currency) ?? 0) + Number(opportunity.estimated_revenue));
+        }
     }
-    const budgetTotals = Array.from(budgets, ([currency, amount]) =>
-        currency ? formatLeadBudget(amount, currency) : `${formatLeadBudget(amount, null)} (no currency)`);
+    const revenueTotals = Array.from(revenues, ([currency, amount]) =>
+        currency ? formatOpportunityAmount(amount, currency) : `${formatOpportunityAmount(amount, null)} (no currency)`);
     const stats = {
         accounts: accounts.filter(account => matchesSection(account, createdDateFields)).length,
         contacts: contacts.filter(contact => matchesSection(contact, createdDateFields)).length,
-        leads: filteredLeads.length,
-        pipelineValue: budgetTotals.join(' / '),
+        opportunities: filteredOpportunities.length,
+        pipelineValue: revenueTotals.join(' / '),
     };
 
     const getExportSheets = (): ExcelSheet[] => [
@@ -155,10 +157,11 @@ export default function DashboardOverview() {
             ]),
         },
         {
-            name: 'Recent Leads',
-            headers: ['Topic', 'Status Reason', 'Budget Amount'],
-            rows: recentLeads.map(lead => [
-                lead.title, leadStatusReason(lead), lead.value == null ? null : formatLeadBudget(lead.value, lead.currency),
+            name: 'Recent Opportunities',
+            headers: ['Topic', 'Stage', 'Est. Revenue'],
+            rows: recentOpportunities.map(opportunity => [
+                opportunity.topic, opportunity.stage,
+                opportunity.estimated_revenue == null ? null : formatOpportunityAmount(opportunity.estimated_revenue, opportunity.currency),
             ]),
         },
     ];
@@ -185,10 +188,10 @@ export default function DashboardOverview() {
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
                     <DateFilterControl value={dateFilter} onChange={setDateFilter} fields={dashboardDateOptions} />
                     <ExportToExcelButton filename="dashboard" disabled={loadFailed} getSheets={getExportSheets} />
-                    <Link href="/dashboard/leads/new"
+                    <Link href="/dashboard/opportunities/new"
                         className="flex items-center gap-2 px-4 py-2 text-xl font-semibold text-white rounded-xl transition-all duration-200 shadow-lg"
                         style={{ background: 'linear-gradient(135deg, #6366f1, #3b82f6)' }}>
-                        + New Lead
+                        + New Opportunity
                     </Link>
                 </div>
             </div>
@@ -204,10 +207,10 @@ export default function DashboardOverview() {
                                 style={{ background: glow }} />
                             <div className="flex justify-between items-start relative z-10">
                                 <div className="min-w-0">
-                                    <p className="text-lg font-semibold text-muted-text uppercase tracking-wider">{label}</p>
+                                    <p className="text-lg font-semibold text-muted-text uppercase tracking-wider [overflow-wrap:anywhere]">{label}</p>
                                     {key === 'pipelineValue' ? <div className="mt-1.5 break-words text-xl font-bold text-foreground">
-                                        {budgetTotals.map(total => <p key={total}>{total}</p>)}
-                                        {!budgetTotals.length && '\u2014'}
+                                        {revenueTotals.map(total => <p key={total}>{total}</p>)}
+                                        {!revenueTotals.length && '\u2014'}
                                     </div> : <h3 className="mt-1.5 text-5xl font-bold text-foreground">{val}</h3>}
                                 </div>
                                 <div className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center bg-gradient-to-br ${gradient} shadow-lg`}>
@@ -312,34 +315,34 @@ export default function DashboardOverview() {
                     </div>
                 </div>
 
-                {/* Recent Leads */}
+                {/* Recent Opportunities */}
                 <div className="rounded-2xl overflow-hidden flex flex-col glass-card">
-                    <div className="px-5 py-4 border-b border-border-subtle flex items-center justify-between">
-                        <h3 className="font-semibold text-foreground text-xl">Recent Leads</h3>
-                        <Link href="/dashboard/leads" className="text-lg text-indigo-500 hover:text-indigo-400 font-medium transition-colors">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-5 py-4">
+                        <h3 className="font-semibold text-foreground text-xl">Recent Opportunities</h3>
+                        <Link href="/dashboard/opportunities" className="text-lg text-indigo-500 hover:text-indigo-400 font-medium transition-colors">
                             View all →
                         </Link>
                     </div>
                     <div className="p-4 flex-1">
-                        {recentLeads.length > 0 ? (
+                        {recentOpportunities.length > 0 ? (
                             <div className="space-y-3">
-                                {recentLeads.map((lead) => (
-                                    <Link key={lead.id} href={`/dashboard/leads/${lead.id}`} className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle py-2.5 last:border-0 hover:bg-background-subtle">
-                                        <div>
-                                            <p className="text-xl font-medium text-foreground">{lead.title}</p>
-                                            {lead.value != null && <p className="mt-0.5 text-lg text-muted-text">{formatLeadBudget(lead.value, lead.currency)}</p>}
+                                {recentOpportunities.map(opportunity => (
+                                    <Link key={opportunity.id} href={`/dashboard/opportunities/${opportunity.id}`} className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle py-2.5 last:border-0 hover:bg-background-subtle">
+                                        <div className="min-w-0">
+                                            <p className="break-words text-xl font-medium text-foreground">{opportunity.topic}</p>
+                                            {opportunity.estimated_revenue != null && <p className="mt-0.5 break-words text-lg text-muted-text">{formatOpportunityAmount(opportunity.estimated_revenue, opportunity.currency)}</p>}
                                         </div>
                                         <span className="text-lg px-2 py-0.5 rounded-full font-medium text-crm-600 dark:text-crm-300 bg-crm-500/15 border border-crm-500/25">
-                                            {leadStatusReason(lead)}
+                                            {opportunity.stage}
                                         </span>
                                     </Link>
                                 ))}
                             </div>
                         ) : (
                             <div className="h-full flex flex-col items-center justify-center text-center py-8">
-                                <p className="text-xl text-muted-text">No recent leads found.</p>
-                                <Link href="/dashboard/leads" className="text-xl text-indigo-500 font-medium mt-2 hover:text-indigo-400 transition-colors">
-                                    Create your first lead
+                                <p className="text-xl text-muted-text">No recent opportunities found.</p>
+                                <Link href="/dashboard/opportunities/new" className="text-xl text-indigo-500 font-medium mt-2 hover:text-indigo-400 transition-colors">
+                                    Create Opportunity
                                 </Link>
                             </div>
                         )}

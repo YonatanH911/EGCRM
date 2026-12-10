@@ -1,4 +1,4 @@
-from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy.orm import Session, joinedload
 import models, schemas, auth
 
 def _ordered_by_ids(db: Session, model, ids):
@@ -111,38 +111,20 @@ def delete_contact(db: Session, contact_id: int):
     return db_contact
 
 # --- Leads ---
-def get_lead(db: Session, lead_id: int):
-    return db.get(models.Lead, lead_id)
-
 def get_leads(db: Session, skip: int = 0, limit: int = 10000):
-    return (
-        db.query(models.Lead)
-        .options(joinedload(models.Lead.contact), selectinload(models.Lead.contacts))
-        .order_by(models.Lead.id).offset(skip).limit(limit).all()
-    )
+    return db.query(models.Lead).offset(skip).limit(limit).all()
 
 def create_lead(db: Session, lead: schemas.LeadCreate):
+    data = lead.model_dump()
     db_lead = models.Lead()
-    _set_lead_fields(db, db_lead, lead.model_dump(exclude_unset=True))
+    _sync_multi_relationships(db, db_lead, data, {
+        "contact_ids": ("contacts", models.Contact, "contact_id"),
+    })
+    for key, value in data.items():
+        setattr(db_lead, key, value)
     db.add(db_lead)
     db.commit()
     db.refresh(db_lead)
-    return db_lead
-
-def _set_lead_fields(db: Session, db_lead: models.Lead, data: dict):
-    if "contact_ids" in data:
-        _sync_multi_relationships(db, db_lead, data, {
-            "contact_ids": ("contacts", models.Contact, "contact_id"),
-        })
-    for key, value in data.items():
-        setattr(db_lead, key, value)
-
-def update_lead(db: Session, lead_id: int, lead: schemas.LeadCreate):
-    db_lead = get_lead(db, lead_id)
-    if db_lead:
-        _set_lead_fields(db, db_lead, lead.model_dump(exclude_unset=True))
-        db.commit()
-        db.refresh(db_lead)
     return db_lead
 
 def update_lead_status(db: Session, lead_id: int, status: models.LeadStatus):
@@ -152,6 +134,35 @@ def update_lead_status(db: Session, lead_id: int, status: models.LeadStatus):
         db.commit()
         db.refresh(db_lead)
     return db_lead
+
+# --- Opportunities ---
+def get_opportunities(db: Session, skip: int = 0, limit: int = 10000):
+    return db.query(models.Opportunity).options(
+        joinedload(models.Opportunity.contact), joinedload(models.Opportunity.account),
+        joinedload(models.Opportunity.potential_customer_contact),
+        joinedload(models.Opportunity.potential_customer_account),
+    ).order_by(models.Opportunity.id).offset(skip).limit(limit).all()
+
+
+def get_opportunity(db: Session, opportunity_id: int):
+    return db.get(models.Opportunity, opportunity_id)
+
+
+def create_opportunity(db: Session, opportunity: schemas.OpportunityCreate):
+    record = models.Opportunity(**opportunity.model_dump())
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return record
+
+
+def update_opportunity(db: Session, record: models.Opportunity, opportunity: schemas.OpportunityCreate):
+    for key, value in opportunity.model_dump().items():
+        setattr(record, key, value)
+    db.commit()
+    db.refresh(record)
+    return record
+
 
 # --- Contracts ---
 def _sync_contract_account_titles(db: Session, data: dict, contract=None):

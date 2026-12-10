@@ -1,0 +1,77 @@
+import unittest
+from datetime import date
+from decimal import Decimal
+
+from pydantic import ValidationError
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+import crud
+import models
+import schemas
+
+
+class OpportunityTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine("sqlite://")
+        self.addCleanup(self.engine.dispose)
+        models.Base.metadata.create_all(self.engine)
+
+    def test_opportunities_start_empty_and_do_not_change_existing_leads(self):
+        with Session(self.engine) as db:
+            lead = crud.create_lead(db, schemas.LeadCreate(title="Existing lead", value=125))
+            self.assertEqual(crud.get_opportunities(db), [])
+            record = crud.create_opportunity(db, schemas.OpportunityCreate(topic="New opportunity"))
+            self.assertEqual(record.stage, "Qualify")
+            self.assertIsNone(record.estimated_revenue)
+            self.assertEqual([row.topic for row in crud.get_opportunities(db)], ["New opportunity"])
+            self.assertEqual([(row.id, row.title, row.value) for row in crud.get_leads(db)], [(lead.id, "Existing lead", 125)])
+
+    def test_opportunity_fields_and_lookups_round_trip(self):
+        with Session(self.engine) as db:
+            buyer = models.Account(name="Buyer")
+            account = models.Account(name="Associated account")
+            contact = models.Contact(first_name="Contact", last_name="Person", email="contact@example.com")
+            db.add_all([buyer, account, contact])
+            db.commit()
+            original = schemas.OpportunityCreate(
+                topic="Contract extension", account_id=account.id, contact_id=contact.id,
+                potential_customer_account_id=buyer.id, email="sales@example.com",
+                estimated_close_date=date(2027, 2, 1), estimated_revenue="85925.26",
+                budget_amount="50000.01", currency="GBP", rating="Warm", stage="Propose",
+                purchase_timeframe="Next Quarter", purchase_process="committee", description="Notes",
+            )
+            created = crud.create_opportunity(db, original)
+            response = schemas.OpportunityResponse.model_validate(crud.get_opportunities(db)[0])
+            self.assertEqual(response.estimated_close_date, date(2027, 2, 1))
+            self.assertEqual(response.estimated_revenue, Decimal("85925.26"))
+            self.assertEqual(response.budget_amount, Decimal("50000.01"))
+            self.assertEqual(response.account.name, "Associated account")
+            self.assertEqual(response.contact.email, "contact@example.com")
+            self.assertEqual(response.potential_customer_account.name, "Buyer")
+            self.assertEqual(response.email, "sales@example.com")
+            self.assertEqual((response.stage, response.rating, response.purchase_timeframe, response.purchase_process, response.description),
+                             ("Propose", "Warm", "Next Quarter", "committee", "Notes"))
+
+            edit = schemas.OpportunityCreate(**(original.model_dump() | {
+                "potential_customer_account_id": None, "potential_customer_contact_id": contact.id,
+                "estimated_revenue": None, "rating": "Hot",
+            }))
+            updated = crud.update_opportunity(db, crud.get_opportunity(db, created.id), edit)
+            self.assertIsNone(updated.potential_customer_account)
+            self.assertEqual(updated.potential_customer_contact.id, contact.id)
+            self.assertIsNone(updated.estimated_revenue)
+            self.assertEqual(updated.budget_amount, Decimal("50000.01"))
+
+    def test_rejects_two_customers_invalid_rating_and_invalid_amount(self):
+        for invalid in (
+            {"potential_customer_contact_id": 1, "potential_customer_account_id": 2},
+            {"rating": "Urgent"}, {"budget_amount": "-5.00"}, {"estimated_revenue": "5.001"},
+            {"email": "not an email"},
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(ValidationError):
+                schemas.OpportunityCreate(topic="Test", **invalid)
+
+
+if __name__ == "__main__":
+    unittest.main()

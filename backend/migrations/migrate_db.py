@@ -2,7 +2,6 @@
 import os
 from sqlalchemy import inspect, text
 from database import engine
-from migrations.migrate_lead_fields import ensure_lead_fields
 
 
 def ensure_non_unique_deposit_reference_index(connection):
@@ -158,9 +157,6 @@ def migrate():
         ensure_non_unique_deposit_reference_index(connection)
         print("Ensuring Contact Email uses a non-unique index...")
         ensure_non_unique_contact_email_index(connection)
-        print("Ensuring lead fields exist...")
-        ensure_lead_fields(connection)
-        connection.commit()
     
     print("✅ Migration process finished!")
 

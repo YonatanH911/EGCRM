@@ -43,6 +43,8 @@ FIELDS = {
     "activities": ("subject", "notes", "due_date", "task_type_id", "contact_id"),
     "vaults": ("name",),
     "leads": (),
+    "opportunities": ("topic", "stage", "account_id", "contact_id", "potential_customer_account_id",
+                      "potential_customer_contact_id", "estimated_close_date", "estimated_revenue", "email"),
     "task-types": ("name",),
 }
 

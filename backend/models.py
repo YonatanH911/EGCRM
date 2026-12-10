@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Enum, Float, ForeignKey, DateTime, Boolean, Text, Table
+from sqlalchemy import Column, Integer, String, Enum, Float, ForeignKey, Date, DateTime, Boolean, Text, Table, Numeric
 from sqlalchemy.orm import relationship
 from datetime import datetime
 from database import Base
@@ -164,14 +164,7 @@ class Lead(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String(255), nullable=False)
     status = Column(Enum(LeadStatus), default=LeadStatus.NEW)
-    value = Column(Float)
-    name = Column(String(255))
-    status_reason = Column(String(100))
-    stage = Column(String(20))
-    purchase_timeframe = Column(String(20))
-    currency = Column(String(3))
-    purchase_process = Column(String(20))
-    description = Column(Text)
+    value = Column(Float, default=0.0)
     
     contact_id = Column(Integer, ForeignKey("contacts.id"))
     assigned_to_user_id = Column(Integer, ForeignKey("users.id"))
@@ -187,6 +180,33 @@ class Lead(Base):
         if self.contact_id and self.contact_id not in ids:
             ids.insert(0, self.contact_id)
         return ids
+
+class Opportunity(Base):
+    __tablename__ = "opportunities"
+
+    id = Column(Integer, primary_key=True)
+    topic = Column(String(255), nullable=False)
+    stage = Column(String(20), nullable=False, default="Qualify")
+    contact_id = Column(Integer, ForeignKey("contacts.id", ondelete="SET NULL"))
+    account_id = Column(Integer, ForeignKey("accounts.id", ondelete="SET NULL"))
+    potential_customer_contact_id = Column(Integer, ForeignKey("contacts.id", ondelete="SET NULL"))
+    potential_customer_account_id = Column(Integer, ForeignKey("accounts.id", ondelete="SET NULL"))
+    estimated_close_date = Column(Date)
+    estimated_revenue = Column(Numeric(15, 2))
+    rating = Column(String(10))
+    email = Column(String(254))
+    purchase_timeframe = Column(String(20))
+    currency = Column(String(3))
+    budget_amount = Column(Numeric(15, 2))
+    purchase_process = Column(String(20))
+    description = Column(Text)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    contact = relationship("Contact", foreign_keys=[contact_id])
+    account = relationship("Account", foreign_keys=[account_id])
+    potential_customer_contact = relationship("Contact", foreign_keys=[potential_customer_contact_id])
+    potential_customer_account = relationship("Account", foreign_keys=[potential_customer_account_id])
+
 
 class Contract(Base):
     __tablename__ = "contracts"

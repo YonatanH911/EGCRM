@@ -176,34 +176,11 @@ def reactivate_contact(contact_id: int, db: Session = Depends(get_db), current_u
 # --- Leads API ---
 @app.post("/leads", response_model=schemas.LeadResponse)
 def create_lead(lead: schemas.LeadCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    validate_lead_contacts(db, lead)
     return crud.create_lead(db=db, lead=lead)
 
 @app.get("/leads", response_model=List[schemas.LeadResponse])
 def read_leads(skip: int = 0, limit: int = 10000, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     return crud.get_leads(db, skip=skip, limit=limit)
-
-def validate_lead_contacts(db: Session, lead: schemas.LeadCreate):
-    contact_ids = set(lead.contact_ids or [])
-    if lead.contact_id is not None:
-        contact_ids.add(lead.contact_id)
-    if contact_ids and db.query(models.Contact.id).filter(models.Contact.id.in_(contact_ids)).count() != len(contact_ids):
-        raise HTTPException(status_code=422, detail="A selected contact no longer exists.")
-
-@app.get("/leads/{lead_id}", response_model=schemas.LeadResponse)
-def read_lead(lead_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    lead = crud.get_lead(db, lead_id)
-    if lead is None:
-        raise HTTPException(status_code=404, detail="Lead not found")
-    return lead
-
-@app.put("/leads/{lead_id}", response_model=schemas.LeadResponse)
-def update_lead(lead_id: int, lead: schemas.LeadCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    validate_lead_contacts(db, lead)
-    updated = crud.update_lead(db, lead_id, lead)
-    if updated is None:
-        raise HTTPException(status_code=404, detail="Lead not found")
-    return updated
 
 @app.patch("/leads/{lead_id}/status", response_model=schemas.LeadResponse)
 def update_lead_status(lead_id: int, status: models.LeadStatus, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
@@ -211,6 +188,46 @@ def update_lead_status(lead_id: int, status: models.LeadStatus, db: Session = De
     if not lead:
         raise HTTPException(status_code=404, detail="Lead not found")
     return lead
+
+# --- Opportunities API ---
+def validate_opportunity_lookups(db: Session, opportunity: schemas.OpportunityCreate):
+    for record_id, model, label in (
+        (opportunity.contact_id, models.Contact, "Contact"),
+        (opportunity.account_id, models.Account, "Account"),
+        (opportunity.potential_customer_contact_id, models.Contact, "Potential Customer"),
+        (opportunity.potential_customer_account_id, models.Account, "Potential Customer"),
+    ):
+        if record_id is not None and db.get(model, record_id) is None:
+            raise HTTPException(status_code=422, detail=f"The selected {label} does not exist.")
+
+
+@app.get("/opportunities", response_model=List[schemas.OpportunityResponse])
+def read_opportunities(skip: int = 0, limit: int = 10000, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    return crud.get_opportunities(db, skip=skip, limit=limit)
+
+
+@app.post("/opportunities", response_model=schemas.OpportunityResponse)
+def create_opportunity(opportunity: schemas.OpportunityCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    validate_opportunity_lookups(db, opportunity)
+    return crud.create_opportunity(db, opportunity)
+
+
+@app.get("/opportunities/{opportunity_id}", response_model=schemas.OpportunityResponse)
+def read_opportunity(opportunity_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    record = crud.get_opportunity(db, opportunity_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    return record
+
+
+@app.put("/opportunities/{opportunity_id}", response_model=schemas.OpportunityResponse)
+def update_opportunity(opportunity_id: int, opportunity: schemas.OpportunityCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    record = crud.get_opportunity(db, opportunity_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    validate_opportunity_lookups(db, opportunity)
+    return crud.update_opportunity(db, record, opportunity)
+
 
 # --- Contracts API ---
 @app.post("/contracts", response_model=schemas.ContractResponse)

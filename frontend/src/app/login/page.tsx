@@ -70,7 +70,7 @@ export default function LoginPage() {
                             <span className="gradient-text">beautifully managed</span>
                         </h1>
                         <p className="mt-4 text-muted-text text-2xl leading-relaxed max-w-xs">
-                            A powerful CRM built for modern teams — track accounts, leads, contracts, and more from one place.
+                            Track accounts, opportunities, contracts, and more from one place.
                         </p>
                     </div>
 
