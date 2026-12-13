@@ -163,6 +163,13 @@ def update_opportunity(db: Session, record: models.Opportunity, opportunity: sch
     return _save_opportunity(db, record, convert=convert)
 
 
+def reactivate_opportunity(db: Session, record: models.Opportunity):
+    record.is_active = True
+    db.commit()
+    db.refresh(record)
+    return record
+
+
 def _save_opportunity(db: Session, record: models.Opportunity, *, convert: bool):
     if convert:
         beneficiary = db.get(models.Account, record.potential_customer_account_id) if record.potential_customer_account_id else None
@@ -173,7 +180,10 @@ def _save_opportunity(db: Session, record: models.Opportunity, *, convert: bool)
             beneficiary_title=beneficiary.name if beneficiary else None,
             status=models.ContractStatus.DRAFT,
         )
-        record.contract_conversion = models.OpportunityContract(contract=contract)
+        if record.contract_conversion is None:
+            record.contract_conversion = models.OpportunityContract(contract=contract)
+        else:
+            record.contract_conversion.contract = contract
         record.is_active = False
     db.commit()
     db.refresh(record)

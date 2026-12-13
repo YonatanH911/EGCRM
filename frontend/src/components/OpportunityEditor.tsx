@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Briefcase, Check, CreditCard, FileText, Loader2, Save, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Briefcase, Check, CreditCard, FileText, Loader2, Power, Save, type LucideIcon } from 'lucide-react';
 import AutoResizeTextarea from '@/components/AutoResizeTextarea';
 import OpportunityStagePopup from '@/components/OpportunityStagePopup';
 import SearchableDropdown, { type DropdownOption } from '@/components/SearchableDropdown';
@@ -108,6 +108,8 @@ export default function OpportunityEditor({ opportunityId }: { opportunityId?: s
     const formRef = useRef<HTMLFormElement>(null);
     const conversionDialog = useRef<HTMLDialogElement>(null);
     const inactive = opportunity?.is_active === false;
+    const convertedContractId = opportunity?.converted_contract_id;
+    const canConvert = !inactive && convertedContractId == null;
     const disableFields = inactive || saving;
 
     useEffect(() => {
@@ -203,6 +205,19 @@ export default function OpportunityEditor({ opportunityId }: { opportunityId?: s
         } catch (error) {
             const detail = (error as { response?: { data?: { detail?: unknown } } }).response?.data?.detail;
             setSaveError(typeof detail === 'string' ? detail : convert ? 'Could not confirm that the contract was created. Check the opportunity before retrying.' : 'Could not save the opportunity. Check the field values.');
+            setSaving(false);
+        }
+    }
+
+    async function reactivate() {
+        if (!opportunityId || !inactive || saving) return;
+        setSaving(true);
+        setSaveError('');
+        try {
+            await api.patch(`/opportunities/${opportunityId}/reactivate`);
+            router.push(listHref);
+        } catch {
+            setSaveError('Could not reactivate the opportunity.');
             setSaving(false);
         }
     }
@@ -303,12 +318,18 @@ export default function OpportunityEditor({ opportunityId }: { opportunityId?: s
                     {saveError && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-xl text-red-500">{saveError}</p>}
                     <div className="flex flex-wrap items-center justify-end gap-3">
                         <Link href={listHref} className="rounded-md border border-border-subtle bg-black/5 px-4 py-2 text-xl font-medium text-foreground shadow-sm transition-colors hover:bg-black/10 focus:ring-2 focus:ring-crm-500 dark:bg-white/5 dark:hover:bg-white/10">{inactive ? 'Back' : 'Cancel'}</Link>
-                        {inactive && opportunity.converted_contract_id != null && (
-                            <Link href={`/dashboard/contracts/${opportunity.converted_contract_id}`} className="inline-flex items-center gap-2 rounded-md bg-crm-600 px-4 py-2 text-xl font-medium text-white hover:bg-crm-700">
+                        {convertedContractId != null && (
+                            <Link href={`/dashboard/contracts/${convertedContractId}`} className="inline-flex items-center gap-2 rounded-md bg-crm-600 px-4 py-2 text-xl font-medium text-white hover:bg-crm-700">
                                 <FileText className="h-5 w-5" /> Open Contract
                             </Link>
                         )}
-                        {!inactive && form.stage === 'Close' && (
+                        {inactive && (
+                            <button type="button" disabled={saving} onClick={() => void reactivate()}
+                                className="inline-flex items-center gap-2 rounded-md bg-emerald-600 px-4 py-2 text-xl font-medium text-white hover:bg-emerald-700 disabled:opacity-50">
+                                {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Power className="h-5 w-5" />} Reactivate
+                            </button>
+                        )}
+                        {canConvert && form.stage === 'Close' && (
                             <button type="button" disabled={saving} onClick={() => conversionDialog.current?.showModal()}
                                 className="inline-flex items-center gap-2 rounded-md border border-border-subtle px-4 py-2 text-xl font-medium hover:bg-background-subtle disabled:opacity-50">
                                 <FileText className="h-5 w-5" /> Create Contract
@@ -326,7 +347,7 @@ export default function OpportunityEditor({ opportunityId }: { opportunityId?: s
                         ...current, stage: popup.stage, stageDetails: { ...current.stageDetails, ...changes },
                     }));
                     dismissPopup();
-                    if (popup.stage === 'Close') conversionDialog.current?.showModal();
+                    if (popup.stage === 'Close' && canConvert) conversionDialog.current?.showModal();
                 }} />}
             <dialog ref={conversionDialog} aria-labelledby="convert-opportunity-title" aria-describedby="convert-opportunity-message"
                 className="m-auto w-[calc(100%_-_2rem)] max-w-md rounded-lg border border-border-subtle bg-surface p-5 text-foreground shadow-xl backdrop:bg-black/40">

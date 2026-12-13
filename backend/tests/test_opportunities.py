@@ -150,6 +150,20 @@ class OpportunityTests(unittest.TestCase):
             self.assertFalse(record.is_active)
             self.assertIsNone(crud.get_contract(db, record.converted_contract_id).beneficiary_account_id)
 
+    def test_reactivation_keeps_the_existing_contract_and_stage(self):
+        with Session(self.engine) as db:
+            record = crud.create_opportunity(db, schemas.OpportunityCreate(
+                topic="Existing deal", stage="Close", decision_date="2027-01-03",
+            ), convert=True)
+            contract_id = record.converted_contract_id
+            restored = crud.reactivate_opportunity(db, record)
+            self.assertTrue(restored.is_active)
+            self.assertEqual(restored.stage, "Close")
+            self.assertEqual(restored.decision_date, date(2027, 1, 3))
+            self.assertEqual(restored.converted_contract_id, contract_id)
+            self.assertEqual(crud.get_contract(db, contract_id).source_opportunity_id, record.id)
+            self.assertEqual(len(crud.get_contracts(db)), 1)
+
 
 class OpportunityStageMigrationTests(unittest.TestCase):
     def test_adds_optional_fields_without_changing_existing_records(self):

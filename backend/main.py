@@ -234,13 +234,21 @@ def update_opportunity(opportunity_id: int, opportunity: schemas.OpportunityCrea
     record = crud.get_opportunity(db, opportunity_id, for_update=True)
     if record is None:
         raise HTTPException(status_code=404, detail="Opportunity not found")
-    if not record.is_active:
-        if convert_to_contract and record.converted_contract_id is not None:
-            return record
-        raise HTTPException(status_code=409, detail="This opportunity is inactive.")
     validate_opportunity_conversion(opportunity, convert_to_contract)
+    if convert_to_contract and record.converted_contract_id is not None:
+        return record
+    if not record.is_active:
+        raise HTTPException(status_code=409, detail="This opportunity is inactive.")
     validate_opportunity_lookups(db, opportunity)
     return crud.update_opportunity(db, record, opportunity, convert=convert_to_contract)
+
+
+@app.patch("/opportunities/{opportunity_id}/reactivate", response_model=schemas.OpportunityResponse)
+def reactivate_opportunity(opportunity_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    record = crud.get_opportunity(db, opportunity_id, for_update=True)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    return crud.reactivate_opportunity(db, record)
 
 
 # --- Contracts API ---
