@@ -1,6 +1,11 @@
 # EGCRM Release Notes
 
-## Version 0.3.1 (Latest)
+## Version 0.3.2 (Latest)
+
+### Opportunities
+- **Dynamics JSON import**: Preview and import opportunities with notes, checklists, account and contact links, and currencies. Won and lost opportunities are imported as inactive without creating contracts or overwriting existing edits.
+
+## Version 0.3.1
 
 ### Opportunities
 - **Ratings**: Sort by Hot, Warm, and Cold by default. The separate Rating filter remains available when changing the sort or when no records match.

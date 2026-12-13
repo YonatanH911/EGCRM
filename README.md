@@ -241,6 +241,23 @@ compressed. It writes a timestamped pre-import backup before running any SQL.
 If restoration fails, leave the apps stopped: SQL changes may be partial,
 and the script reports the backup path.
 
+### Import Dynamics Opportunities
+
+Run `backend/export_dynamics_opportunities.js` as a DevTools snippet on the
+signed-in Dynamics Opportunities page. It downloads a read-only JSON export.
+Keep it private and outside Git. On an EGCRM server with the existing Dynamics
+account and contact mappings, preview the import from `backend/`:
+
+```bash
+./venv/bin/python -m migrations.import_dynamics_opportunities ../excel/dynamics_opportunities.json
+```
+
+Use the actual export filename. Review unresolved links and skipped rows before
+backing up the database and applying. The importer adds opportunities by their
+Dynamics IDs and fills blanks on previously imported records without overwriting
+local edits. Closed Dynamics opportunities are inactive; nothing is converted to
+a contract.
+
 ## Production Release Checks
 
 Configure this on the **active production server only**, after deploying the

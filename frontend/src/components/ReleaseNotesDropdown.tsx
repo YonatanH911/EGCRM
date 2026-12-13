@@ -39,6 +39,13 @@ export default function ReleaseNotesDropdown() {
 
     const notes = [
         {
+            title: 'Dynamics Opportunities Import',
+            description: 'Opportunities can now be imported with their Dynamics notes, stage checklists, currencies, and customer links. Won and lost records appear in the inactive view.',
+            icon: Database,
+            color: 'text-teal-500',
+            bg: 'bg-teal-500/10',
+        },
+        {
             title: 'Opportunity Rating Filter',
             description: 'Opportunities sort Hot, Warm, then Cold by default. The Rating filter stays visible when you change the sort or no records match.',
             icon: Filter,
