@@ -39,6 +39,20 @@ export default function ReleaseNotesDropdown() {
 
     const notes = [
         {
+            title: 'Opportunity Rating Filter',
+            description: 'Opportunities sort Hot, Warm, then Cold by default. The Rating filter stays visible when you change the sort or no records match.',
+            icon: Filter,
+            color: 'text-blue-500',
+            bg: 'bg-blue-500/10',
+        },
+        {
+            title: 'Opportunity Contracts and Record Actions',
+            description: 'Create a linked draft contract from Close. You can also deactivate, reactivate, or delete opportunities without deleting their linked contracts.',
+            icon: Briefcase,
+            color: 'text-emerald-500',
+            bg: 'bg-emerald-500/10',
+        },
+        {
             title: 'Opportunities Workspace',
             description: 'Manage opportunities in their own list, separate from existing Leads. Open a record to edit General Information, Finances, and Description.',
             icon: Briefcase,

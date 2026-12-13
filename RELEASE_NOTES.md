@@ -1,6 +1,13 @@
 # EGCRM Release Notes
 
-## Version 0.3.0 (Latest)
+## Version 0.3.1 (Latest)
+
+### Opportunities
+- **Ratings**: Sort by Hot, Warm, and Cold by default. The separate Rating filter remains available when changing the sort or when no records match.
+- **Contract conversion**: Confirm from Close to create a linked draft contract and move the opportunity to the inactive list. Existing links prevent duplicate conversion.
+- **Record actions**: Deactivate, reactivate, or delete opportunities from the editor. Deleting an opportunity leaves its linked contract intact.
+
+## Version 0.3.0
 
 ### Opportunities
 - **Separate Opportunities workspace**: The eight-column list supports search, sorting, filters, and Excel export. Existing Leads records are preserved separately and are not copied into Opportunities.

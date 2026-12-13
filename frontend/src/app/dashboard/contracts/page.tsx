@@ -21,6 +21,7 @@ interface Account { id: number; name: string; }
 interface Contract {
     id: number; title: string; beneficiary_title?: string | null; supplier_title?: string | null;
     status: string; contact_type?: string | null; value: number; currency: string | null;
+    source_opportunity_id?: number | null;
     start_date: string | null; end_date: string | null; account: Account | null; created_at: string;
     is_active?: boolean;
 }
@@ -44,7 +45,7 @@ const formatCurrency = (value: number, currency: string | null) => {
 };
 
 const splitContractTitle = (contract: Contract, fallback = '-') => {
-    if (contract.beneficiary_title || contract.supplier_title) {
+    if (contract.source_opportunity_id != null || contract.beneficiary_title || contract.supplier_title) {
         return {
             beneficiaryTitle: contract.beneficiary_title || fallback,
             supplierTitle: contract.supplier_title || fallback,
@@ -98,6 +99,7 @@ export default function ContractsPage() {
         const query = searchQuery.toLowerCase();
         const matchesSearch = titleParts.beneficiaryTitle.toLowerCase().includes(query) ||
             titleParts.supplierTitle.toLowerCase().includes(query) ||
+            (contract.source_opportunity_id != null && contract.title.toLowerCase().includes(query)) ||
             (contract.account?.name && contract.account.name.toLowerCase().includes(query));
         const matchesColumns = matchesColumnFilters(columnFilters, {
             beneficiary: titleParts.beneficiaryTitle,
@@ -231,6 +233,9 @@ export default function ContractsPage() {
                                                     </div>
                                                     <div className="flex flex-col">
                                                         <span className="text-xl font-medium text-foreground">{titleParts.beneficiaryTitle}</span>
+                                                        {contract.source_opportunity_id != null && contract.status === 'Draft' && (
+                                                            <span className="break-words text-base text-muted-text">Draft: {contract.title}</span>
+                                                        )}
                                                         {!isActive && <span className="text-base text-slate-400 uppercase tracking-wider">Inactive</span>}
                                                     </div>
                                                 </Link>

@@ -53,6 +53,8 @@ export interface OpportunityRecord extends OpportunityStageDetails {
     id: number;
     topic: string;
     stage: OpportunityStage;
+    is_active: boolean;
+    converted_contract_id: number | null;
     contact_id: number | null;
     contact: OpportunityContact | null;
     account_id: number | null;
@@ -71,6 +73,11 @@ export interface OpportunityRecord extends OpportunityStageDetails {
     purchase_process: string | null;
     description: string | null;
     created_at: string;
+}
+
+export function opportunityRatingRank(rating: string | null) {
+    const index = OPPORTUNITY_RATINGS.findIndex(value => value === rating);
+    return index < 0 ? null : OPPORTUNITY_RATINGS.length - index;
 }
 
 export function readOpportunityStageDetails(record: OpportunityRecord): OpportunityStageDetails {

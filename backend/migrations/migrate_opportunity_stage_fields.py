@@ -1,4 +1,4 @@
-"""Add optional sales-stage fields to existing opportunities."""
+"""Add sales-stage fields and active status to existing opportunities."""
 
 from sqlalchemy import inspect, text
 from sqlalchemy.schema import CreateColumn
@@ -16,7 +16,7 @@ STAGE_COLUMNS = (
 def ensure_opportunity_stage_fields(connection):
     table = Opportunity.__table__
     existing = {column["name"] for column in inspect(connection).get_columns(table.name)}
-    for name in STAGE_COLUMNS:
+    for name in (*STAGE_COLUMNS, "is_active"):
         if name not in existing:
             definition = CreateColumn(table.c[name]).compile(dialect=connection.dialect)
             connection.execute(text(f"ALTER TABLE opportunities ADD COLUMN {definition}"))

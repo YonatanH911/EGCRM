@@ -11,10 +11,11 @@ import {
 const fieldClass = 'w-full min-w-0 rounded-md border border-border-subtle bg-background-subtle px-2.5 py-1.5 text-base text-foreground outline-none focus-visible:ring-2 focus-visible:ring-crm-500 [color-scheme:light] dark:[color-scheme:dark]';
 const popupId = 'opportunity-stage-popup';
 
-export default function OpportunityStagePopup({ stage, anchor, values, onApply, onDismiss }: {
+export default function OpportunityStagePopup({ stage, anchor, values, readOnly = false, onApply, onDismiss }: {
     stage: OpportunityPopupStage;
     anchor: HTMLButtonElement;
     values: OpportunityStageDetails;
+    readOnly?: boolean;
     onApply: (changes: OpportunityStageDetails) => void;
     onDismiss: () => void;
 }) {
@@ -85,6 +86,7 @@ export default function OpportunityStagePopup({ stage, anchor, values, onApply, 
             style={position} className="fixed z-[9999] overflow-y-auto overscroll-contain rounded-lg border border-border-subtle bg-surface text-foreground shadow-xl outline-none"
             onSubmit={event => {
                 event.preventDefault();
+                if (readOnly) return;
                 anchor.focus({ preventScroll: true });
                 onApply(Object.fromEntries(fields.map(({ key }) => [key, draft[key] || null])));
             }}>
@@ -95,7 +97,7 @@ export default function OpportunityStagePopup({ stage, anchor, values, onApply, 
                     <X className="h-4 w-4" aria-hidden="true" />
                 </button>
             </header>
-            <div className="grid min-w-0 gap-2.5 px-3 py-3">
+            <fieldset disabled={readOnly} className="grid min-w-0 gap-2.5 px-3 py-3">
                 {fields.map(field => {
                     const id = `${popupId}-${field.key}`;
                     const value = draft[field.key] ?? '';
@@ -115,10 +117,10 @@ export default function OpportunityStagePopup({ stage, anchor, values, onApply, 
                         </div>
                     );
                 })}
-            </div>
+            </fieldset>
             <footer className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-border-subtle bg-surface px-3 py-2">
-                <button type="button" onClick={cancel} className="rounded-md border border-border-subtle px-3 py-1.5 text-base font-medium hover:bg-background-subtle">Cancel</button>
-                <button type="submit" className="rounded-md bg-crm-600 px-3 py-1.5 text-base font-semibold text-white hover:bg-crm-700">Apply</button>
+                <button type="button" onClick={cancel} className="rounded-md border border-border-subtle px-3 py-1.5 text-base font-medium hover:bg-background-subtle">{readOnly ? 'Done' : 'Cancel'}</button>
+                {!readOnly && <button type="submit" className="rounded-md bg-crm-600 px-3 py-1.5 text-base font-semibold text-white hover:bg-crm-700">Apply</button>}
             </footer>
         </form>, document.body,
     );

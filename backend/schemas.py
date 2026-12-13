@@ -187,6 +187,8 @@ class OpportunityAccount(BaseModel):
 class OpportunityResponse(OpportunityCreate):
     id: int
     created_at: datetime
+    is_active: bool
+    converted_contract_id: Optional[int] = None
     email: Optional[str] = None
     contact: Optional[OpportunityContact] = None
     account: Optional[OpportunityAccount] = None
@@ -242,6 +244,7 @@ class ContractResponse(ContractBase):
     id: int
     is_active: bool
     created_at: datetime
+    source_opportunity_id: Optional[int] = None
     account: Optional[AccountResponse] = None
 
     class Config:

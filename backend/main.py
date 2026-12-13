@@ -204,15 +204,21 @@ def validate_opportunity_lookups(db: Session, opportunity: schemas.OpportunityCr
             raise HTTPException(status_code=422, detail=f"The selected {label} does not exist.")
 
 
+def validate_opportunity_conversion(opportunity: schemas.OpportunityCreate, convert_to_contract: bool):
+    if convert_to_contract and opportunity.stage != "Close":
+        raise HTTPException(status_code=422, detail="Only opportunities at Close can be converted to contracts.")
+
+
 @app.get("/opportunities", response_model=List[schemas.OpportunityResponse])
 def read_opportunities(skip: int = 0, limit: int = 10000, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     return crud.get_opportunities(db, skip=skip, limit=limit)
 
 
 @app.post("/opportunities", response_model=schemas.OpportunityResponse)
-def create_opportunity(opportunity: schemas.OpportunityCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+def create_opportunity(opportunity: schemas.OpportunityCreate, convert_to_contract: bool = False, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    validate_opportunity_conversion(opportunity, convert_to_contract)
     validate_opportunity_lookups(db, opportunity)
-    return crud.create_opportunity(db, opportunity)
+    return crud.create_opportunity(db, opportunity, convert=convert_to_contract)
 
 
 @app.get("/opportunities/{opportunity_id}", response_model=schemas.OpportunityResponse)
@@ -224,12 +230,43 @@ def read_opportunity(opportunity_id: int, db: Session = Depends(get_db), current
 
 
 @app.put("/opportunities/{opportunity_id}", response_model=schemas.OpportunityResponse)
-def update_opportunity(opportunity_id: int, opportunity: schemas.OpportunityCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    record = crud.get_opportunity(db, opportunity_id)
+def update_opportunity(opportunity_id: int, opportunity: schemas.OpportunityCreate, convert_to_contract: bool = False, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    record = crud.get_opportunity(db, opportunity_id, for_update=True)
     if record is None:
         raise HTTPException(status_code=404, detail="Opportunity not found")
+    validate_opportunity_conversion(opportunity, convert_to_contract)
+    if convert_to_contract and record.converted_contract_id is not None:
+        return record
+    if not record.is_active:
+        raise HTTPException(status_code=409, detail="This opportunity is inactive.")
     validate_opportunity_lookups(db, opportunity)
-    return crud.update_opportunity(db, record, opportunity)
+    return crud.update_opportunity(db, record, opportunity, convert=convert_to_contract)
+
+
+@app.patch("/opportunities/{opportunity_id}/reactivate", response_model=schemas.OpportunityResponse)
+def reactivate_opportunity(opportunity_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    return change_opportunity_status(db, opportunity_id, True)
+
+
+@app.patch("/opportunities/{opportunity_id}/deactivate", response_model=schemas.OpportunityResponse)
+def deactivate_opportunity(opportunity_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    return change_opportunity_status(db, opportunity_id, False)
+
+
+def change_opportunity_status(db: Session, opportunity_id: int, is_active: bool):
+    record = crud.get_opportunity(db, opportunity_id, for_update=True)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    return crud.set_opportunity_active(db, record, is_active)
+
+
+@app.delete("/opportunities/{opportunity_id}")
+def delete_opportunity(opportunity_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    record = crud.get_opportunity(db, opportunity_id, for_update=True)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    crud.delete_opportunity(db, record)
+    return {"message": "Opportunity deleted successfully"}
 
 
 # --- Contracts API ---

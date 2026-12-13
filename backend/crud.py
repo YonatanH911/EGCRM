@@ -141,26 +141,55 @@ def get_opportunities(db: Session, skip: int = 0, limit: int = 10000):
         joinedload(models.Opportunity.contact), joinedload(models.Opportunity.account),
         joinedload(models.Opportunity.potential_customer_contact),
         joinedload(models.Opportunity.potential_customer_account),
+        joinedload(models.Opportunity.contract_conversion),
     ).order_by(models.Opportunity.id).offset(skip).limit(limit).all()
 
 
-def get_opportunity(db: Session, opportunity_id: int):
-    return db.get(models.Opportunity, opportunity_id)
+def get_opportunity(db: Session, opportunity_id: int, *, for_update: bool = False):
+    return db.get(models.Opportunity, opportunity_id, with_for_update=for_update)
 
 
-def create_opportunity(db: Session, opportunity: schemas.OpportunityCreate):
+def create_opportunity(db: Session, opportunity: schemas.OpportunityCreate, *, convert: bool = False):
     record = models.Opportunity(**opportunity.model_dump())
     db.add(record)
+    return _save_opportunity(db, record, convert=convert)
+
+
+def update_opportunity(db: Session, record: models.Opportunity, opportunity: schemas.OpportunityCreate, *, convert: bool = False):
+    # Older clients do not send stage details; keep those values unless explicitly edited.
+    omitted_stage_fields = schemas.OpportunityStageDetails.model_fields.keys() - opportunity.model_fields_set
+    for key, value in opportunity.model_dump(exclude=omitted_stage_fields).items():
+        setattr(record, key, value)
+    return _save_opportunity(db, record, convert=convert)
+
+
+def set_opportunity_active(db: Session, record: models.Opportunity, is_active: bool):
+    record.is_active = is_active
     db.commit()
     db.refresh(record)
     return record
 
 
-def update_opportunity(db: Session, record: models.Opportunity, opportunity: schemas.OpportunityCreate):
-    # Older clients do not send stage details; keep those values unless explicitly edited.
-    omitted_stage_fields = schemas.OpportunityStageDetails.model_fields.keys() - opportunity.model_fields_set
-    for key, value in opportunity.model_dump(exclude=omitted_stage_fields).items():
-        setattr(record, key, value)
+def delete_opportunity(db: Session, record: models.Opportunity):
+    db.delete(record)
+    db.commit()
+
+
+def _save_opportunity(db: Session, record: models.Opportunity, *, convert: bool):
+    if convert:
+        beneficiary = db.get(models.Account, record.potential_customer_account_id) if record.potential_customer_account_id else None
+        contract = models.Contract(
+            title=record.topic,
+            description=record.description,
+            beneficiary_account_id=beneficiary.id if beneficiary else None,
+            beneficiary_title=beneficiary.name if beneficiary else None,
+            status=models.ContractStatus.DRAFT,
+        )
+        if record.contract_conversion is None:
+            record.contract_conversion = models.OpportunityContract(contract=contract)
+        else:
+            record.contract_conversion.contract = contract
+        record.is_active = False
     db.commit()
     db.refresh(record)
     return record
@@ -198,7 +227,7 @@ def get_contract(db: Session, contract_id: int):
     return db.query(models.Contract).filter(models.Contract.id == contract_id).first()
 
 def get_contracts(db: Session, skip: int = 0, limit: int = 10000):
-    return db.query(models.Contract).offset(skip).limit(limit).all()
+    return db.query(models.Contract).options(joinedload(models.Contract.opportunity_conversion)).offset(skip).limit(limit).all()
 
 def create_contract(db: Session, contract: schemas.ContractCreate):
     data = contract.model_dump()
