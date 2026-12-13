@@ -163,11 +163,16 @@ def update_opportunity(db: Session, record: models.Opportunity, opportunity: sch
     return _save_opportunity(db, record, convert=convert)
 
 
-def reactivate_opportunity(db: Session, record: models.Opportunity):
-    record.is_active = True
+def set_opportunity_active(db: Session, record: models.Opportunity, is_active: bool):
+    record.is_active = is_active
     db.commit()
     db.refresh(record)
     return record
+
+
+def delete_opportunity(db: Session, record: models.Opportunity):
+    db.delete(record)
+    db.commit()
 
 
 def _save_opportunity(db: Session, record: models.Opportunity, *, convert: bool):

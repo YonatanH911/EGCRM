@@ -156,13 +156,37 @@ class OpportunityTests(unittest.TestCase):
                 topic="Existing deal", stage="Close", decision_date="2027-01-03",
             ), convert=True)
             contract_id = record.converted_contract_id
-            restored = crud.reactivate_opportunity(db, record)
+            restored = crud.set_opportunity_active(db, record, True)
             self.assertTrue(restored.is_active)
             self.assertEqual(restored.stage, "Close")
             self.assertEqual(restored.decision_date, date(2027, 1, 3))
             self.assertEqual(restored.converted_contract_id, contract_id)
             self.assertEqual(crud.get_contract(db, contract_id).source_opportunity_id, record.id)
             self.assertEqual(len(crud.get_contracts(db)), 1)
+
+    def test_deactivation_only_changes_active_status(self):
+        with Session(self.engine) as db:
+            record = crud.create_opportunity(db, schemas.OpportunityCreate(
+                topic="Existing deal", stage="Propose", rating="Hot", customer_need="Keep this note",
+            ))
+            updated = crud.set_opportunity_active(db, record, False)
+            self.assertFalse(updated.is_active)
+            self.assertEqual((updated.stage, updated.rating, updated.customer_need), ("Propose", "Hot", "Keep this note"))
+            self.assertIsNone(updated.converted_contract_id)
+
+    def test_deleting_opportunity_leaves_linked_contract_intact(self):
+        with Session(self.engine) as db:
+            record = crud.create_opportunity(db, schemas.OpportunityCreate(
+                topic="Draft to keep", stage="Close", description="Keep this note",
+            ), convert=True)
+            opportunity_id, contract_id = record.id, record.converted_contract_id
+            crud.delete_opportunity(db, record)
+            self.assertIsNone(crud.get_opportunity(db, opportunity_id))
+            self.assertIsNone(db.get(models.OpportunityContract, opportunity_id))
+            contract = crud.get_contract(db, contract_id)
+            self.assertEqual(contract.title, "Draft to keep")
+            self.assertEqual(contract.description, "Keep this note")
+            self.assertIsNone(contract.source_opportunity_id)
 
 
 class OpportunityStageMigrationTests(unittest.TestCase):

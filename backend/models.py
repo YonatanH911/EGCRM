@@ -220,7 +220,7 @@ class Opportunity(Base):
     account = relationship("Account", foreign_keys=[account_id])
     potential_customer_contact = relationship("Contact", foreign_keys=[potential_customer_contact_id])
     potential_customer_account = relationship("Account", foreign_keys=[potential_customer_account_id])
-    contract_conversion = relationship("OpportunityContract", back_populates="opportunity", uselist=False)
+    contract_conversion = relationship("OpportunityContract", back_populates="opportunity", uselist=False, cascade="all, delete-orphan")
 
     @property
     def converted_contract_id(self):

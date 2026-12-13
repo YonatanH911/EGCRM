@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Briefcase, Check, CreditCard, FileText, Loader2, Power, Save, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Briefcase, Check, CreditCard, FileText, Loader2, Power, PowerOff, Save, Trash2, type LucideIcon } from 'lucide-react';
 import AutoResizeTextarea from '@/components/AutoResizeTextarea';
 import OpportunityStagePopup from '@/components/OpportunityStagePopup';
 import SearchableDropdown, { type DropdownOption } from '@/components/SearchableDropdown';
@@ -209,15 +209,18 @@ export default function OpportunityEditor({ opportunityId }: { opportunityId?: s
         }
     }
 
-    async function reactivate() {
-        if (!opportunityId || !inactive || saving) return;
+    async function manageOpportunity(action: 'delete' | 'deactivate' | 'reactivate') {
+        if (!opportunityId || saving) return;
+        if (action === 'delete' && !window.confirm(`Delete this opportunity permanently?${convertedContractId != null ? ' The linked contract will not be deleted.' : ''}`)) return;
+        if (action === 'deactivate' && !window.confirm('Deactivate this opportunity? It will move to the inactive list. Unsaved edits will not be saved.')) return;
         setSaving(true);
         setSaveError('');
         try {
-            await api.patch(`/opportunities/${opportunityId}/reactivate`);
+            if (action === 'delete') await api.delete(`/opportunities/${opportunityId}`);
+            else await api.patch(`/opportunities/${opportunityId}/${action}`);
             router.push(listHref);
         } catch {
-            setSaveError('Could not reactivate the opportunity.');
+            setSaveError(`Could not ${action} the opportunity.`);
             setSaving(false);
         }
     }
@@ -316,28 +319,41 @@ export default function OpportunityEditor({ opportunityId }: { opportunityId?: s
                         </OpportunitySection>
                     </fieldset>
                     {saveError && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-xl text-red-500">{saveError}</p>}
-                    <div className="flex flex-wrap items-center justify-end gap-3">
-                        <Link href={listHref} className="rounded-md border border-border-subtle bg-black/5 px-4 py-2 text-xl font-medium text-foreground shadow-sm transition-colors hover:bg-black/10 focus:ring-2 focus:ring-crm-500 dark:bg-white/5 dark:hover:bg-white/10">{inactive ? 'Back' : 'Cancel'}</Link>
-                        {convertedContractId != null && (
-                            <Link href={`/dashboard/contracts/${convertedContractId}`} className="inline-flex items-center gap-2 rounded-md bg-crm-600 px-4 py-2 text-xl font-medium text-white hover:bg-crm-700">
-                                <FileText className="h-5 w-5" /> Open Contract
-                            </Link>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        {opportunityId && (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <button type="button" disabled={saving} title="Delete Opportunity" aria-label="Delete Opportunity"
+                                    onClick={() => void manageOpportunity('delete')}
+                                    className="inline-flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-2 text-xl font-semibold text-red-500 hover:bg-red-500/20 disabled:opacity-50">
+                                    <Trash2 className="h-4 w-4" /> <span className="hidden sm:inline">Delete Opportunity</span>
+                                </button>
+                                <button type="button" disabled={saving} title={inactive ? 'Reactivate' : 'Deactivate'} aria-label={inactive ? 'Reactivate' : 'Deactivate'}
+                                    onClick={() => void manageOpportunity(inactive ? 'reactivate' : 'deactivate')}
+                                    className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xl font-semibold disabled:opacity-50 ${inactive ?
+                                        'border-emerald-500/20 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400' :
+                                        'border-border-subtle bg-black/5 text-muted-text hover:bg-black/10 dark:bg-white/5 dark:hover:bg-white/10'}`}>
+                                    {inactive ? <Power className="h-4 w-4" /> : <PowerOff className="h-4 w-4" />}
+                                    <span className="hidden sm:inline">{inactive ? 'Reactivate' : 'Deactivate'}</span>
+                                </button>
+                            </div>
                         )}
-                        {inactive && (
-                            <button type="button" disabled={saving} onClick={() => void reactivate()}
-                                className="inline-flex items-center gap-2 rounded-md bg-emerald-600 px-4 py-2 text-xl font-medium text-white hover:bg-emerald-700 disabled:opacity-50">
-                                {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Power className="h-5 w-5" />} Reactivate
-                            </button>
-                        )}
-                        {canConvert && form.stage === 'Close' && (
-                            <button type="button" disabled={saving} onClick={() => conversionDialog.current?.showModal()}
-                                className="inline-flex items-center gap-2 rounded-md border border-border-subtle px-4 py-2 text-xl font-medium hover:bg-background-subtle disabled:opacity-50">
-                                <FileText className="h-5 w-5" /> Create Contract
-                            </button>
-                        )}
-                        {!inactive && <button type="submit" disabled={saving} className="inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-emerald-600 px-4 py-2 text-xl font-medium text-white shadow-sm transition-colors hover:bg-emerald-700 focus:ring-2 focus:ring-emerald-500 disabled:opacity-50">
-                            {saving ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" /> : <Save className="h-5 w-5 shrink-0" />} Save Opportunity
-                        </button>}
+                        <div className="ms-auto flex flex-wrap items-center justify-end gap-3">
+                            <Link href={listHref} className="rounded-md border border-border-subtle bg-black/5 px-4 py-2 text-xl font-medium text-foreground shadow-sm transition-colors hover:bg-black/10 focus:ring-2 focus:ring-crm-500 dark:bg-white/5 dark:hover:bg-white/10">{inactive ? 'Back' : 'Cancel'}</Link>
+                            {convertedContractId != null && (
+                                <Link href={`/dashboard/contracts/${convertedContractId}`} className="inline-flex items-center gap-2 rounded-md bg-crm-600 px-4 py-2 text-xl font-medium text-white hover:bg-crm-700">
+                                    <FileText className="h-5 w-5" /> Open Contract
+                                </Link>
+                            )}
+                            {canConvert && form.stage === 'Close' && (
+                                <button type="button" disabled={saving} onClick={() => conversionDialog.current?.showModal()}
+                                    className="inline-flex items-center gap-2 rounded-md border border-border-subtle px-4 py-2 text-xl font-medium hover:bg-background-subtle disabled:opacity-50">
+                                    <FileText className="h-5 w-5" /> Create Contract
+                                </button>
+                            )}
+                            {!inactive && <button type="submit" disabled={saving} className="inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-emerald-600 px-4 py-2 text-xl font-medium text-white shadow-sm transition-colors hover:bg-emerald-700 focus:ring-2 focus:ring-emerald-500 disabled:opacity-50">
+                                {saving ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" /> : <Save className="h-5 w-5 shrink-0" />} Save Opportunity
+                            </button>}
+                        </div>
                     </div>
                 </form>
             )}

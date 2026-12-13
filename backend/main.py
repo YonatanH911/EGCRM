@@ -245,10 +245,28 @@ def update_opportunity(opportunity_id: int, opportunity: schemas.OpportunityCrea
 
 @app.patch("/opportunities/{opportunity_id}/reactivate", response_model=schemas.OpportunityResponse)
 def reactivate_opportunity(opportunity_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    return change_opportunity_status(db, opportunity_id, True)
+
+
+@app.patch("/opportunities/{opportunity_id}/deactivate", response_model=schemas.OpportunityResponse)
+def deactivate_opportunity(opportunity_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    return change_opportunity_status(db, opportunity_id, False)
+
+
+def change_opportunity_status(db: Session, opportunity_id: int, is_active: bool):
     record = crud.get_opportunity(db, opportunity_id, for_update=True)
     if record is None:
         raise HTTPException(status_code=404, detail="Opportunity not found")
-    return crud.reactivate_opportunity(db, record)
+    return crud.set_opportunity_active(db, record, is_active)
+
+
+@app.delete("/opportunities/{opportunity_id}")
+def delete_opportunity(opportunity_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    record = crud.get_opportunity(db, opportunity_id, for_update=True)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    crud.delete_opportunity(db, record)
+    return {"message": "Opportunity deleted successfully"}
 
 
 # --- Contracts API ---
