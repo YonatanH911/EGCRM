@@ -111,6 +111,45 @@ class OpportunityTests(unittest.TestCase):
             crud.update_opportunity(db, record, schemas.OpportunityCreate(topic="Renamed", stage="Close", decision_date=None))
             self.assertIsNone(record.decision_date)
 
+    def test_close_without_conversion_stays_active(self):
+        with Session(self.engine) as db:
+            record = crud.create_opportunity(db, schemas.OpportunityCreate(topic="Not ready", stage="Close"))
+            self.assertTrue(record.is_active)
+            self.assertIsNone(record.converted_contract_id)
+            self.assertEqual(crud.get_contracts(db), [])
+
+    def test_conversion_creates_linked_draft_and_marks_opportunity_inactive(self):
+        with Session(self.engine) as db:
+            customer = models.Account(name="Customer account")
+            db.add(customer)
+            db.commit()
+            record = crud.create_opportunity(db, schemas.OpportunityCreate(topic="Pipeline"))
+            updated = crud.update_opportunity(db, record, schemas.OpportunityCreate(
+                topic="Contract - not a supplier name", stage="Close", potential_customer_account_id=customer.id,
+                description="Existing notes", decision_date="2027-02-15", estimated_revenue="400.00",
+            ), convert=True)
+            self.assertFalse(updated.is_active)
+            self.assertEqual(updated.decision_date, date(2027, 2, 15))
+            [created] = crud.get_contracts(db)
+            self.assertEqual(updated.converted_contract_id, created.id)
+            self.assertEqual(created.source_opportunity_id, updated.id)
+            self.assertEqual(created.status, models.ContractStatus.DRAFT)
+            self.assertEqual(created.title, "Contract - not a supplier name")
+            self.assertEqual(created.beneficiary_account_id, customer.id)
+            self.assertEqual(created.beneficiary_title, "Customer account")
+            self.assertEqual(created.description, "Existing notes")
+            self.assertIsNone(created.supplier_title)
+            self.assertIsNone(created.start_date)
+            self.assertIsNone(created.beneficiary_annual_fee)
+
+    def test_new_opportunity_can_convert_on_first_save(self):
+        with Session(self.engine) as db:
+            record = crud.create_opportunity(db, schemas.OpportunityCreate(
+                topic="No linked customer", stage="Close",
+            ), convert=True)
+            self.assertFalse(record.is_active)
+            self.assertIsNone(crud.get_contract(db, record.converted_contract_id).beneficiary_account_id)
+
 
 class OpportunityStageMigrationTests(unittest.TestCase):
     def test_adds_optional_fields_without_changing_existing_records(self):
@@ -124,7 +163,7 @@ class OpportunityStageMigrationTests(unittest.TestCase):
             columns = {column["name"] for column in inspect(connection).get_columns("opportunities")}
             self.assertTrue(set(STAGE_COLUMNS).issubset(columns))
             row = connection.execute(text("SELECT * FROM opportunities")).one()
-            self.assertEqual(tuple(row), (1, "Existing topic", "Develop", "Existing need") + (None,) * (len(STAGE_COLUMNS) - 1))
+            self.assertEqual(tuple(row), (1, "Existing topic", "Develop", "Existing need") + (None,) * (len(STAGE_COLUMNS) - 1) + (1,))
 
 
 if __name__ == "__main__":

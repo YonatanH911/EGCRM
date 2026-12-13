@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Enum, Float, ForeignKey, Date, DateTime, Boolean, Text, Table, Numeric
+from sqlalchemy import Column, Integer, String, Enum, Float, ForeignKey, Date, DateTime, Boolean, Text, Table, Numeric, true
 from sqlalchemy.orm import relationship
 from datetime import datetime
 from database import Base
@@ -214,11 +214,26 @@ class Opportunity(Base):
     thank_you_status = Column(String(20))
     debrief_status = Column(String(20))
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    is_active = Column(Boolean, nullable=False, default=True, server_default=true())
 
     contact = relationship("Contact", foreign_keys=[contact_id])
     account = relationship("Account", foreign_keys=[account_id])
     potential_customer_contact = relationship("Contact", foreign_keys=[potential_customer_contact_id])
     potential_customer_account = relationship("Account", foreign_keys=[potential_customer_account_id])
+    contract_conversion = relationship("OpportunityContract", back_populates="opportunity", uselist=False)
+
+    @property
+    def converted_contract_id(self):
+        return self.contract_conversion.contract_id if self.contract_conversion else None
+
+
+class OpportunityContract(Base):
+    __tablename__ = "opportunity_contracts"
+
+    opportunity_id = Column(Integer, ForeignKey("opportunities.id", ondelete="CASCADE"), primary_key=True)
+    contract_id = Column(Integer, ForeignKey("contracts.id", ondelete="SET NULL"), unique=True)
+    opportunity = relationship("Opportunity", back_populates="contract_conversion")
+    contract = relationship("Contract", back_populates="opportunity_conversion")
 
 
 class Contract(Base):
@@ -266,6 +281,11 @@ class Contract(Base):
     account = relationship("Account", back_populates="contracts", foreign_keys=[account_id])
     accounts = relationship("Account", secondary=contract_accounts)
     deposits = relationship("Deposit", secondary=contract_deposits)
+    opportunity_conversion = relationship("OpportunityContract", back_populates="contract", uselist=False)
+
+    @property
+    def source_opportunity_id(self):
+        return self.opportunity_conversion.opportunity_id if self.opportunity_conversion else None
 
     @property
     def account_ids(self):

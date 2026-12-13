@@ -55,7 +55,7 @@ const dashboardActivityFields = [createdDateField, activitySentDate, activityDue
 const STAT_CARDS = [
     { key: 'accounts', label: 'Total Accounts', icon: Building, gradient: 'from-blue-600 to-cyan-500', glow: 'rgba(59,130,246,0.25)' },
     { key: 'contacts', label: 'Total Contacts', icon: Users2, gradient: 'from-violet-600 to-purple-500', glow: 'rgba(139,92,246,0.25)' },
-    { key: 'opportunities', label: 'Total Opportunities', icon: Briefcase, gradient: 'from-amber-500 to-orange-500', glow: 'rgba(245,158,11,0.25)' },
+    { key: 'opportunities', label: 'Active Opportunities', icon: Briefcase, gradient: 'from-amber-500 to-orange-500', glow: 'rgba(245,158,11,0.25)' },
     { key: 'pipelineValue', label: 'Est. Pipeline Value', icon: DollarSign, gradient: 'from-emerald-500 to-teal-500', glow: 'rgba(16,185,129,0.25)' },
 ] as const;
 
@@ -107,7 +107,7 @@ export default function DashboardOverview() {
         return !fields.some(field => field.key === dateFilter.field) || matchesDateFilter(row, dateFilter, fields);
     }
 
-    const filteredOpportunities = opportunities.filter(opportunity => matchesSection(opportunity, createdDateFields));
+    const filteredOpportunities = opportunities.filter(opportunity => opportunity.is_active !== false && matchesSection(opportunity, createdDateFields));
     const recentOpportunities = filteredOpportunities.slice(-5).reverse();
     const openDeposits = deposits.filter(deposit => matchesSection(deposit, dashboardDepositFields));
     const dueSoonActivities = activities.filter(activity => matchesSection(activity, dashboardActivityFields));

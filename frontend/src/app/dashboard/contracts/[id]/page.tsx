@@ -121,6 +121,7 @@ export default function EditContractPage() {
     const [contacts, setContacts]             = useState<Contact[]>([]);
     const [accounts, setAccounts]             = useState<Account[]>([]);
     const [isActive, setIsActive]             = useState(true);
+    const [sourceOpportunityId, setSourceOpportunityId] = useState<number | null>(null);
     const [form, setForm]                     = useState<Record<FormField, string | string[]>>(emptyForm);
 
     useEffect(() => {
@@ -132,11 +133,12 @@ export default function EditContractPage() {
                     api.get('/accounts'),
                 ]);
                 const c = contractRes.data;
-                const parsedTitle = splitContractTitle(c.title || '');
+                const parsedTitle = c.source_opportunity_id == null ? splitContractTitle(c.title || '') : { beneficiaryTitle: '', supplierTitle: '' };
                 const beneficiaryTitle = c.beneficiary_title || parsedTitle.beneficiaryTitle;
                 const supplierTitle = c.supplier_title || parsedTitle.supplierTitle;
                 const loadedAccounts = accountsRes.data as Account[];
                 setIsActive(c.is_active !== false);
+                setSourceOpportunityId(c.source_opportunity_id ?? null);
                 setForm({
                     title:    c.title    || '',
                     beneficiary_title: beneficiaryTitle,
@@ -327,7 +329,8 @@ export default function EditContractPage() {
                                 </span>
                             )}
                         </div>
-                        <p className="text-lg text-muted-text">{`${form.beneficiary_title || ''}${form.supplier_title ? ` - ${form.supplier_title}` : ''}` || 'Update contract details below'}</p>
+                        <p className="text-lg text-muted-text">{`${form.beneficiary_title || ''}${form.supplier_title ? ` - ${form.supplier_title}` : ''}` || form.title || 'Update contract details below'}</p>
+                        {sourceOpportunityId != null && <Link href={`/dashboard/opportunities/${sourceOpportunityId}`} className="text-lg font-medium text-crm-500 hover:underline">Source opportunity</Link>}
                     </div>
                 </div>
             </div>

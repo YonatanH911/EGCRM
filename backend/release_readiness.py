@@ -47,7 +47,7 @@ FIELDS = {
                       "potential_customer_contact_id", "estimated_close_date", "estimated_revenue", "email",
                       "customer_need", "proposed_solution", "stakeholders_status", "competitors_status",
                       "pursuit_team_status", "develop_proposal_status", "internal_review_status", "present_proposal_status",
-                      "final_proposal_status", "present_final_proposal_status", "decision_date", "thank_you_status", "debrief_status"),
+                      "final_proposal_status", "present_final_proposal_status", "decision_date", "thank_you_status", "debrief_status", "converted_contract_id"),
     "task-types": ("name",),
 }
 
