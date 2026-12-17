@@ -7,7 +7,8 @@ import api from '@/lib/api';
 import ScrollableTable from '@/components/ScrollableTable';
 import CopyButton from '@/components/CopyButton';
 import ColumnFilter from '@/components/ColumnFilter';
-import { ColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
+import ListRecordCount from '@/components/ListRecordCount';
+import { ColumnFilters, hasColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
 import SortControl from '@/components/SortControl';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 import InactiveToggle from '@/components/InactiveToggle';
@@ -70,18 +71,19 @@ export default function DepositsPage() {
         fetchDeposits();
     }, []);
 
+    const query = searchQuery.trim().toLowerCase();
+    const hasFilters = Boolean(query || dateFilter.date || showInactive) || hasColumnFilters(columnFilters);
     const filteredDeposits = deposits.filter(deposit => {
         const matchesActive = showInactive
             ? deposit.is_active === false
             : deposit.is_active !== false;
-        const q = searchQuery.toLowerCase();
         const matchesSearch = (
-            (deposit.reference_number || '').toLowerCase().includes(q) ||
-            (deposit.supplier || '').toLowerCase().includes(q) ||
-            (deposit.version || '').toLowerCase().includes(q) ||
-            (deposit.vault?.name || '').toLowerCase().includes(q) ||
-            (deposit.received_by || '').toLowerCase().includes(q) ||
-            (deposit.box || '').toLowerCase().includes(q)
+            (deposit.reference_number || '').toLowerCase().includes(query) ||
+            (deposit.supplier || '').toLowerCase().includes(query) ||
+            (deposit.version || '').toLowerCase().includes(query) ||
+            (deposit.vault?.name || '').toLowerCase().includes(query) ||
+            (deposit.received_by || '').toLowerCase().includes(query) ||
+            (deposit.box || '').toLowerCase().includes(query)
         );
         const matchesColumns = matchesColumnFilters(columnFilters, {
             productName: deposit.product_name,
@@ -117,7 +119,7 @@ export default function DepositsPage() {
                     </div>
                     <div>
                         <h1 className="text-5xl font-bold text-foreground">Deposits</h1>
-                        <p className="text-lg text-muted-text">Track software and hardware deposits in secure vaults.</p>
+                        <ListRecordCount noun="deposits" total={deposits.length} matching={filteredDeposits.length} hasFilters={hasFilters} />
                     </div>
                 </div>
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">

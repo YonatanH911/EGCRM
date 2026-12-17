@@ -1,5 +1,8 @@
 export type ColumnFilters = Record<string, string>;
 
+export const hasColumnFilters = (filters: ColumnFilters) =>
+    Object.values(filters).some(value => value.trim() !== '');
+
 export const matchesColumnFilters = (
     filters: ColumnFilters,
     values: Record<string, unknown>,

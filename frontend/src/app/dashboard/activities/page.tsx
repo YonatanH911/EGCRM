@@ -6,7 +6,8 @@ import api from '@/lib/api';
 import ColumnFilter from '@/components/ColumnFilter';
 import { Plus, Trash2, Activity, Loader2, Settings, Check, X, Search } from 'lucide-react';
 import { usePreferences } from '@/components/PreferencesProvider';
-import { ColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
+import ListRecordCount from '@/components/ListRecordCount';
+import { ColumnFilters, hasColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
 import SortControl from '@/components/SortControl';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 import InactiveToggle from '@/components/InactiveToggle';
@@ -139,7 +140,7 @@ export default function ActivitiesPage() {
 
     const query = searchQuery.trim().toLocaleLowerCase();
     const hasFilters = filter !== 'All' || showInactive || Boolean(query || dateFilter.date || dueDateFilter)
-        || Object.values(columnFilters).some(value => value.trim() !== '');
+        || hasColumnFilters(columnFilters);
     const filtered = activities.filter(activity => {
         const matchesActive = showInactive
             ? activity.is_active === false
@@ -196,9 +197,7 @@ export default function ActivitiesPage() {
                     </div>
                     <div>
                         <h1 className="text-5xl font-bold text-foreground">Activities</h1>
-                        <p aria-live="polite" className="text-lg text-muted-text">
-                            {hasFilters ? `${filtered.length} activities that match` : `${activities.length} total activities`}
-                        </p>
+                        <ListRecordCount noun="activities" total={activities.length} matching={filtered.length} hasFilters={hasFilters} />
                     </div>
                 </div>
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
