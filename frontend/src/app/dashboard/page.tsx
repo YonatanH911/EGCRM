@@ -9,7 +9,7 @@ import ExportToExcelButton from '@/components/ExportToExcelButton';
 import DateFilterControl from '@/components/DateFilterControl';
 import type { ExcelSheet } from '@/lib/excelExport';
 import { createdDateField, createdDateFields, initialDateFilter, matchesDateFilter, type DateField } from '@/lib/dateFilters';
-import { isActivityOverdue, matchesActivityDueDatePeriod } from '@/lib/activityDueDates';
+import { isActivityDueSoon, isActivityOverdue } from '@/lib/activityDueDates';
 import { formatOpportunityAmount, type OpportunityCurrency, type OpportunityRecord } from '@/lib/opportunities';
 
 interface DashboardDeposit {
@@ -87,10 +87,10 @@ export default function DashboardOverview() {
                         .filter(deposit => deposit.status === 'Open' && deposit.is_active !== false)
                         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
                 );
+                const now = new Date();
                 setActivities(
                     (activityRes.data as DashboardActivity[])
-                        .filter(activity => activity.is_active)
-                        .filter(activity => matchesActivityDueDatePeriod(activity.due_date, 'next_7_days_or_earlier'))
+                        .filter(activity => activity.is_active && isActivityDueSoon(activity.due_date, now))
                         .sort((a, b) => new Date(a.due_date as string).getTime() - new Date(b.due_date as string).getTime())
                 );
             } catch (error) {
@@ -264,7 +264,7 @@ export default function DashboardOverview() {
                     ) : (
                         <div className="flex min-h-[180px] flex-col items-center justify-center px-5 py-8 text-center">
                             <CalendarClock className="mb-3 h-9 w-9 text-muted-text opacity-40" />
-                            <p className="text-xl text-muted-text">No activities are due in the next 7 days.</p>
+                            <p className="text-xl text-muted-text">No matching activities are due from 7 days ago through tomorrow.</p>
                         </div>
                     )}
                 </div>
