@@ -87,12 +87,7 @@ export default function DashboardOverview() {
                         .filter(deposit => deposit.status === 'Open' && deposit.is_active !== false)
                         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
                 );
-                const now = new Date();
-                setActivities(
-                    (activityRes.data as DashboardActivity[])
-                        .filter(activity => activity.is_active && isActivityDueSoon(activity.due_date, now))
-                        .sort((a, b) => new Date(a.due_date as string).getTime() - new Date(b.due_date as string).getTime())
-                );
+                setActivities((activityRes.data as DashboardActivity[]).filter(activity => activity.is_active));
             } catch (error) {
                 setLoadFailed(true);
                 console.error("Failed to fetch dashboard data", error);
@@ -110,7 +105,20 @@ export default function DashboardOverview() {
     const filteredOpportunities = opportunities.filter(opportunity => opportunity.is_active !== false && matchesSection(opportunity, createdDateFields));
     const recentOpportunities = filteredOpportunities.slice(-5).reverse();
     const openDeposits = deposits.filter(deposit => matchesSection(deposit, dashboardDepositFields));
-    const dueSoonActivities = activities.filter(activity => matchesSection(activity, dashboardActivityFields));
+    const now = new Date();
+    const upcomingActivities: DashboardActivity[] = [];
+    const overdueActivities: DashboardActivity[] = [];
+    for (const activity of activities
+        .filter(activity => isActivityDueSoon(activity.due_date, now) && matchesSection(activity, dashboardActivityFields))
+        .sort((a, b) => new Date(a.due_date as string).getTime() - new Date(b.due_date as string).getTime())) {
+        const group = isActivityOverdue(activity.due_date, now) ? overdueActivities : upcomingActivities;
+        group.push(activity);
+    }
+    const activityGroups = [
+        { label: 'Due Today or Tomorrow', overdue: false, rows: upcomingActivities },
+        { label: 'Overdue by Up to 7 Days', overdue: true, rows: overdueActivities },
+    ];
+    const dueSoonActivities = [...upcomingActivities, ...overdueActivities];
     const revenues = new Map<OpportunityCurrency | null, number>();
     for (const opportunity of filteredOpportunities) {
         if (opportunity.estimated_revenue != null) {
@@ -236,12 +244,14 @@ export default function DashboardOverview() {
                         <span className="inline-flex items-center gap-1">View all <ArrowRight className="h-4 w-4" /></span>
                     </Link>
                 </div>
-                <div className="max-h-[420px] overflow-y-auto">
-                    {dueSoonActivities.length > 0 ? (
-                        <div className="divide-y divide-border-subtle">
-                            {dueSoonActivities.map(activity => {
-                                const overdue = isActivityOverdue(activity.due_date);
-                                return (
+                <div className="max-h-[420px] divide-y divide-border-subtle overflow-y-auto">
+                    {activityGroups.map(({ label, overdue, rows }) => (
+                        <section key={label} aria-label={label}>
+                            <h4 className="bg-background-subtle px-5 py-2 text-base font-semibold text-foreground">{label}</h4>
+                            <div className="divide-y divide-border-subtle">
+                                {rows.length === 0 ? (
+                                    <p className="px-5 py-3 text-lg text-muted-text">No matching activities.</p>
+                                ) : rows.map(activity => (
                                     <Link
                                         key={activity.id}
                                         href={`/dashboard/activities/${activity.id}/edit`}
@@ -258,15 +268,10 @@ export default function DashboardOverview() {
                                             {new Date(activity.due_date as string).toLocaleDateString('en-GB')}
                                         </span>
                                     </Link>
-                                );
-                            })}
-                        </div>
-                    ) : (
-                        <div className="flex min-h-[180px] flex-col items-center justify-center px-5 py-8 text-center">
-                            <CalendarClock className="mb-3 h-9 w-9 text-muted-text opacity-40" />
-                            <p className="text-xl text-muted-text">No matching activities are due from 7 days ago through tomorrow.</p>
-                        </div>
-                    )}
+                                ))}
+                            </div>
+                        </section>
+                    ))}
                 </div>
             </div>
 
