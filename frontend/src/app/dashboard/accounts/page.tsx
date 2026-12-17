@@ -3,12 +3,13 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import api from '@/lib/api';
-import { Building2, Plus, Search, Building } from 'lucide-react';
+import { Building2, Plus, Search } from 'lucide-react';
 import SortControl from '@/components/SortControl';
 import ScrollableTable from '@/components/ScrollableTable';
 import CopyButton from '@/components/CopyButton';
 import ColumnFilter from '@/components/ColumnFilter';
-import { ColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
+import ListRecordCount from '@/components/ListRecordCount';
+import { ColumnFilters, hasColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 import InactiveToggle from '@/components/InactiveToggle';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
@@ -62,12 +63,14 @@ export default function AccountsPage() {
         fetchAccounts();
     }, []);
 
+    const query = searchQuery.trim().toLowerCase();
+    const hasFilters = Boolean(query || dateFilter.date || showInactive) || hasColumnFilters(columnFilters);
     const filteredAccounts = accounts.filter(account => {
         const matchesActive = showInactive
             ? account.is_active === false
             : account.is_active !== false;
-        const matchesSearch = account.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (account.website && account.website.toLowerCase().includes(searchQuery.toLowerCase()));
+        const matchesSearch = !query || account.name?.toLowerCase().includes(query) ||
+            (account.website && account.website.toLowerCase().includes(query));
         const matchesColumns = matchesColumnFilters(columnFilters, {
             name: account.name,
             website: account.website,
@@ -105,7 +108,7 @@ export default function AccountsPage() {
                     </div>
                     <div>
                         <h1 className="text-5xl font-bold text-foreground">Accounts</h1>
-                        <p className="text-lg text-muted-text">Manage client organizations and companies.</p>
+                        <ListRecordCount noun="accounts" total={accounts.length} matching={filteredAccounts.length} hasFilters={hasFilters} />
                     </div>
                 </div>
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
@@ -150,15 +153,6 @@ export default function AccountsPage() {
                 <ScrollableTable>
                     {loading ? (
                         <div className="p-12 text-center text-muted-text text-xl">Loading accounts...</div>
-                    ) : sortedAccounts.length === 0 ? (
-                        <div className="p-16 flex flex-col items-center justify-center">
-                            <Building className="w-10 h-10 text-muted-text mb-3 opacity-50" />
-                            <h3 className="text-2xl font-semibold text-foreground">No accounts found</h3>
-                            <p className="text-muted-text mt-1 text-xl">Get started by creating a new account.</p>
-                            <Link href="/dashboard/accounts/new" className="mt-5 text-indigo-500 font-medium text-xl hover:text-indigo-400 transition-colors">
-                                Create Account →
-                            </Link>
-                        </div>
                     ) : (
                         <table className="min-w-full">
                             <thead className="border-b border-border-subtle bg-black/5 dark:bg-white/5">
@@ -178,7 +172,18 @@ export default function AccountsPage() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border-subtle">
-                                {sortedAccounts.map((account) => {
+                                {sortedAccounts.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={accountColumns.length} className="px-4 py-12 text-center text-xl text-muted-text">
+                                            {hasFilters ? 'No accounts match these filters.' : 'No accounts found.'}
+                                            {!hasFilters && (
+                                                <Link href="/dashboard/accounts/new" className="mt-2 block font-medium text-indigo-500 hover:text-indigo-400">
+                                                    Create Account
+                                                </Link>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ) : sortedAccounts.map((account) => {
                                     const isActive = account.is_active !== false;
                                     const rowStyle = isActive ? {} : { opacity: 0.5, filter: 'grayscale(100%)' };
                                     return (

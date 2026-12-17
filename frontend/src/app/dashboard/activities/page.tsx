@@ -4,9 +4,10 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import api from '@/lib/api';
 import ColumnFilter from '@/components/ColumnFilter';
-import { Plus, Trash2, Activity, Loader2, Settings, Check, X, Search } from 'lucide-react';
+import { Plus, Trash2, Activity, Loader2, Settings, Check, X, Search, CircleAlert } from 'lucide-react';
 import { usePreferences } from '@/components/PreferencesProvider';
-import { ColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
+import ListRecordCount from '@/components/ListRecordCount';
+import { ColumnFilters, hasColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
 import SortControl from '@/components/SortControl';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 import InactiveToggle from '@/components/InactiveToggle';
@@ -17,6 +18,7 @@ import { excelTable, type ExcelColumn } from '@/lib/excelExport';
 import {
     ACTIVITY_DUE_DATE_OPTIONS,
     ActivityDueDatePeriod,
+    isActivityOverdue,
     matchesActivityDueDatePeriod,
 } from '@/lib/activityDueDates';
 
@@ -137,12 +139,15 @@ export default function ActivitiesPage() {
         }
     };
 
+    const now = new Date();
+    const query = searchQuery.trim().toLocaleLowerCase();
+    const hasFilters = filter !== 'All' || showInactive || Boolean(query || dateFilter.date || dueDateFilter)
+        || hasColumnFilters(columnFilters);
     const filtered = activities.filter(activity => {
         const matchesActive = showInactive
             ? activity.is_active === false
             : activity.is_active !== false;
         const matchesType = filter === 'All' || activity.task_type_id === filter;
-        const query = searchQuery.trim().toLocaleLowerCase();
         const matchesSearch = !query || [
             activity.task_type?.name || 'Unassigned',
             activity.subject,
@@ -157,7 +162,7 @@ export default function ActivitiesPage() {
             regarding: activity.regarding,
             sentOn: fmt(activity.start_date),
         });
-        const matchesDueDate = matchesActivityDueDatePeriod(activity.due_date, dueDateFilter);
+        const matchesDueDate = matchesActivityDueDatePeriod(activity.due_date, dueDateFilter, now);
         return matchesActive && matchesType && matchesSearch && matchesColumns && matchesDueDate
             && matchesDateFilter(activity, dateFilter, activityDateFields);
     });
@@ -194,7 +199,7 @@ export default function ActivitiesPage() {
                     </div>
                     <div>
                         <h1 className="text-5xl font-bold text-foreground">Activities</h1>
-                        <p className="text-lg text-muted-text">{activities.length} total activities</p>
+                        <ListRecordCount noun="activities" total={activities.length} matching={filtered.length} hasFilters={hasFilters} />
                     </div>
                 </div>
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
@@ -272,18 +277,6 @@ export default function ActivitiesPage() {
                         <div className="flex items-center justify-center h-48">
                             <Loader2 className="w-8 h-8 animate-spin text-crm-500" />
                         </div>
-                    ) : sortedActivities.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-20 text-center">
-                            <div className="w-16 h-16 rounded-full bg-background-subtle flex items-center justify-center mb-4 border border-border-subtle shadow-inner">
-                                <Activity className="w-8 h-8 text-muted-text opacity-50" />
-                            </div>
-                            <p className="font-bold text-foreground">No activities found</p>
-                            <p className="text-xl mt-1 text-muted-text max-w-[250px]">Track your tasks and appointments by adding a new one.</p>
-                            <Link href="/dashboard/activities/new"
-                                className="mt-6 px-4 py-2 rounded-xl text-crm-500 font-bold text-xl bg-crm-500/10 hover:bg-crm-500/20 transition-all">
-                                New Activity <Plus className="w-4 h-4" />
-                            </Link>
-                        </div>
                     ) : (
                         <>
                         <div className="flex flex-wrap gap-x-3 gap-y-1 border-b border-border-subtle px-3 py-2 lg:hidden">
@@ -327,8 +320,26 @@ export default function ActivitiesPage() {
                                 </tr>
                             </thead>
                             <tbody className="block divide-y divide-border-subtle lg:table-row-group">
-                                {sortedActivities.map(activity => {
+                                {sortedActivities.length === 0 ? (
+                                    <tr className="block lg:table-row">
+                                        <td colSpan={columns.length + 1} className="block lg:table-cell">
+                                            <div className="flex flex-col items-center justify-center py-20 text-center">
+                                                <div className="w-16 h-16 rounded-full bg-background-subtle flex items-center justify-center mb-4 border border-border-subtle shadow-inner">
+                                                    <Activity className="w-8 h-8 text-muted-text opacity-50" />
+                                                </div>
+                                                <p className="font-bold text-foreground">No activities found</p>
+                                                {!hasFilters && (
+                                                    <Link href="/dashboard/activities/new"
+                                                        className="mt-6 flex items-center gap-2 px-4 py-2 rounded-xl text-crm-500 font-bold text-xl bg-crm-500/10 hover:bg-crm-500/20 transition-all">
+                                                        New Activity <Plus className="w-4 h-4" />
+                                                    </Link>
+                                                )}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ) : sortedActivities.map(activity => {
                                     const isActive = activity.is_active !== false;
+                                    const overdue = isActive && isActivityOverdue(activity.due_date, now);
                                     const rowStyle = isActive ? {} : { opacity: 0.5, filter: 'grayscale(100%)' };
                                     const tColor = activity.task_type?.color || '#9ca3af';
                                     const tName = activity.task_type?.name || 'Unassigned';
@@ -354,8 +365,14 @@ export default function ActivitiesPage() {
                                             <td className="min-w-0 whitespace-nowrap text-sm text-muted-text lg:table-cell lg:px-3 lg:py-2">
                                                 <Link href={href} className="block"><span className="mr-1 font-semibold lg:hidden">Sent:</span>{fmt(activity.start_date)}</Link>
                                             </td>
-                                            <td className="min-w-0 whitespace-nowrap text-sm text-muted-text lg:table-cell lg:px-3 lg:py-2">
-                                                <Link href={href} className="block"><span className="mr-1 font-semibold lg:hidden">Due:</span>{fmt(activity.due_date)}</Link>
+                                            <td className="min-w-0 text-sm text-muted-text lg:table-cell lg:px-1.5 lg:py-2 xl:px-3">
+                                                <Link href={href} title={overdue ? 'Overdue' : undefined}
+                                                    className={`flex flex-wrap items-center gap-x-1 ${overdue ? 'font-semibold text-red-700 dark:text-red-400' : ''}`}>
+                                                    <span className="font-semibold lg:hidden">Due:</span>
+                                                    {overdue && <span className="sr-only">Overdue: </span>}
+                                                    <span className="whitespace-nowrap">{fmt(activity.due_date)}</span>
+                                                    {overdue && <CircleAlert aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
+                                                </Link>
                                             </td>
                                             <td className="col-start-2 row-start-1 min-w-0 lg:table-cell lg:px-1 lg:py-2">
                                                 <div className="flex justify-end opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100">

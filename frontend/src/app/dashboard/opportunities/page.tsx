@@ -11,7 +11,8 @@ import InactiveToggle from '@/components/InactiveToggle';
 import ScrollableTable from '@/components/ScrollableTable';
 import SortControl from '@/components/SortControl';
 import api from '@/lib/api';
-import { matchesColumnFilters } from '@/lib/columnFilters';
+import ListRecordCount from '@/components/ListRecordCount';
+import { hasColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
 import { createdDateField, initialDateFilter, matchesDateFilter } from '@/lib/dateFilters';
 import { excelTable, type ExcelColumn } from '@/lib/excelExport';
 import { OPPORTUNITY_RATINGS, contactName, formatOpportunityAmount, opportunityRatingRank, potentialCustomerName, type OpportunityRecord } from '@/lib/opportunities';
@@ -59,6 +60,7 @@ export default function OpportunitiesPage() {
     }, []);
 
     const query = search.trim().toLowerCase();
+    const hasFilters = Boolean(query || dateFilter.date || showInactive || ratingFilter) || hasColumnFilters(columnFilters);
     const sortColumn = columns.find(column => column.key === sortBy);
     function sortValue(opportunity: OpportunityRecord) {
         if (sortBy === 'created_at') return dateSortValue(opportunity.created_at);
@@ -97,7 +99,10 @@ export default function OpportunitiesPage() {
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-500 shadow-lg">
                         <Briefcase className="h-5 w-5 text-white" />
                     </div>
-                    <h1 className="min-w-0 text-3xl font-bold text-foreground [overflow-wrap:anywhere] sm:text-5xl">Opportunities</h1>
+                    <div className="min-w-0">
+                        <h1 className="min-w-0 text-3xl font-bold text-foreground [overflow-wrap:anywhere] sm:text-5xl">Opportunities</h1>
+                        <ListRecordCount noun="opportunities" total={opportunities.length} matching={visibleOpportunities.length} hasFilters={hasFilters} />
+                    </div>
                 </div>
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
                     <ExportToExcelButton filename={showInactive ? 'opportunities-inactive' : 'opportunities'} disabled={loading || visibleOpportunities.length === 0}

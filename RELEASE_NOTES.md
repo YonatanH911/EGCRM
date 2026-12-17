@@ -1,6 +1,15 @@
 # EGCRM Release Notes
 
-## Version 0.3.2 (Latest)
+## Version 0.3.3 (Latest)
+
+### Activities and Dashboard
+- **Activities Due Soon**: Separate active activities due today or tomorrow from activities overdue by up to seven days. Older overdue activities remain available in the Activities list.
+- **Overdue dates**: Active overdue activities show a red due date and a warning icon in the Activities list.
+
+### List Filters
+- **Live record counts**: All CRM lists show the total by default and the number of matching records when searching or filtering. Sorting alone does not change the count.
+
+## Version 0.3.2
 
 ### Opportunities
 - **Dynamics JSON import**: Preview and import opportunities with notes, checklists, account and contact links, and currencies. Won and lost opportunities are imported as inactive without creating contracts or overwriting existing edits.

@@ -39,6 +39,20 @@ export default function ReleaseNotesDropdown() {
 
     const notes = [
         {
+            title: 'Upcoming and Overdue Activities',
+            description: 'The dashboard separates active activities due today or tomorrow from those overdue by up to seven days. The Activities list marks overdue dates in red with a warning icon.',
+            icon: CalendarDays,
+            color: 'text-rose-500',
+            bg: 'bg-rose-500/10',
+        },
+        {
+            title: 'Filtered List Counts',
+            description: 'List headers show the total by default and the number of matching records when you search or apply filters.',
+            icon: Filter,
+            color: 'text-blue-500',
+            bg: 'bg-blue-500/10',
+        },
+        {
             title: 'Dynamics Opportunities Import',
             description: 'Opportunities can now be imported with their Dynamics notes, stage checklists, currencies, and customer links. Won and lost records appear in the inactive view.',
             icon: Database,

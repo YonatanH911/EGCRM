@@ -22,6 +22,13 @@ const PERIOD_END_DAY_OFFSETS: Record<Exclude<ActivityDueDatePeriod, ''>, number>
     next_30_days_or_earlier: 31,
 };
 
+function startOfRelativeDay(now: Date, offset: number) {
+    const day = new Date(now);
+    day.setHours(0, 0, 0, 0);
+    day.setDate(day.getDate() + offset);
+    return day;
+}
+
 export function matchesActivityDueDatePeriod(
     value: string | null | undefined,
     period: ActivityDueDatePeriod,
@@ -33,11 +40,14 @@ export function matchesActivityDueDatePeriod(
     const dueDate = new Date(value);
     if (Number.isNaN(dueDate.getTime())) return false;
 
-    const endExclusive = new Date(now);
-    endExclusive.setHours(0, 0, 0, 0);
-    endExclusive.setDate(endExclusive.getDate() + PERIOD_END_DAY_OFFSETS[period]);
+    return dueDate < startOfRelativeDay(now, PERIOD_END_DAY_OFFSETS[period]);
+}
 
-    return dueDate < endExclusive;
+export function isActivityDueSoon(value: string | null | undefined, now: Date = new Date()) {
+    if (!value) return false;
+
+    const dueDate = new Date(value);
+    return dueDate >= startOfRelativeDay(now, -7) && dueDate < startOfRelativeDay(now, 2);
 }
 
 export function isActivityOverdue(value: string | null | undefined, now: Date = new Date()) {

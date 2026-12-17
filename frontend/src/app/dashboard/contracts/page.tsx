@@ -9,7 +9,8 @@ import api from '@/lib/api';
 import SortControl from '@/components/SortControl';
 import ScrollableTable from '@/components/ScrollableTable';
 import ColumnFilter from '@/components/ColumnFilter';
-import { ColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
+import ListRecordCount from '@/components/ListRecordCount';
+import { ColumnFilters, hasColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 import InactiveToggle from '@/components/InactiveToggle';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
@@ -91,12 +92,13 @@ export default function ContractsPage() {
         fetchAll();
     }, []);
 
+    const query = searchQuery.trim().toLowerCase();
+    const hasFilters = Boolean(query || dateFilter.date || showInactive) || hasColumnFilters(columnFilters);
     const filteredContracts = contracts.filter(contract => {
         const matchesActive = showInactive
             ? contract.is_active === false
             : contract.is_active !== false;
         const titleParts = splitContractTitle(contract);
-        const query = searchQuery.toLowerCase();
         const matchesSearch = titleParts.beneficiaryTitle.toLowerCase().includes(query) ||
             titleParts.supplierTitle.toLowerCase().includes(query) ||
             (contract.source_opportunity_id != null && contract.title.toLowerCase().includes(query)) ||
@@ -141,7 +143,7 @@ export default function ContractsPage() {
                     </div>
                     <div>
                         <h1 className="text-5xl font-bold text-foreground">Contracts</h1>
-                        <p className="text-lg text-muted-text">Manage formal agreements and service records.</p>
+                        <ListRecordCount noun="contracts" total={contracts.length} matching={filteredContracts.length} hasFilters={hasFilters} />
                     </div>
                 </div>
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">

@@ -8,7 +8,8 @@ import SortControl from '@/components/SortControl';
 import ScrollableTable from '@/components/ScrollableTable';
 import CopyButton from '@/components/CopyButton';
 import ColumnFilter from '@/components/ColumnFilter';
-import { ColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
+import ListRecordCount from '@/components/ListRecordCount';
+import { ColumnFilters, hasColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 import InactiveToggle from '@/components/InactiveToggle';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
@@ -94,12 +95,13 @@ export default function ContactsPage() {
         { key: 'created', label: 'Created', value: contact => new Date(contact.created_at).toLocaleDateString() },
     ];
 
+    const query = searchQuery.trim().toLowerCase();
+    const hasFilters = Boolean(query || dateFilter.date || showInactive) || hasColumnFilters(columnFilters);
     const filteredContacts = contacts.filter(contact => {
         const matchesActive = showInactive
             ? contact.is_active === false
             : contact.is_active !== false;
         const fullName = `${contact.first_name || ''} ${contact.last_name || ''}`.toLowerCase();
-        const query = searchQuery.toLowerCase();
         const matchesSearch = fullName.includes(query) ||
             (contact.email && contact.email.toLowerCase().includes(query)) ||
             (contact.phone && contact.phone.toLowerCase().includes(query)) ||
@@ -148,7 +150,7 @@ export default function ContactsPage() {
                     </div>
                     <div>
                         <h1 className="text-5xl font-bold text-foreground">Contacts</h1>
-                        <p className="text-lg text-muted-text">Manage all your customer relationships.</p>
+                        <ListRecordCount noun="contacts" total={contacts.length} matching={filteredContacts.length} hasFilters={hasFilters} />
                     </div>
                 </div>
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
@@ -193,15 +195,6 @@ export default function ContactsPage() {
                 <ScrollableTable>
                     {loading ? (
                         <div className="p-12 text-center text-muted-text text-xl">Loading contacts...</div>
-                    ) : sortedContacts.length === 0 ? (
-                        <div className="p-16 flex flex-col items-center justify-center">
-                            <Users className="w-10 h-10 text-muted-text mb-3 opacity-50" />
-                            <h3 className="text-2xl font-semibold text-foreground">No contacts found</h3>
-                            <p className="text-muted-text mt-1 text-xl">Start building your network.</p>
-                            <Link href="/dashboard/contacts/new" className="mt-5 text-indigo-500 font-medium text-xl hover:text-indigo-400 transition-colors">
-                                Create Contact
-                            </Link>
-                        </div>
                     ) : (
                         <table className="min-w-full">
                             <thead className="border-b border-border-subtle bg-black/5 dark:bg-white/5">
@@ -222,7 +215,18 @@ export default function ContactsPage() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border-subtle">
-                                {sortedContacts.map((contact) => {
+                                {sortedContacts.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={contactColumns.length + 1} className="px-4 py-12 text-center text-xl text-muted-text">
+                                            {hasFilters ? 'No contacts match these filters.' : 'No contacts found.'}
+                                            {!hasFilters && (
+                                                <Link href="/dashboard/contacts/new" className="mt-2 block font-medium text-indigo-500 hover:text-indigo-400">
+                                                    Create Contact
+                                                </Link>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ) : sortedContacts.map((contact) => {
                                     const isActive = contact.is_active !== false;
                                     const rowStyle = isActive ? {} : { opacity: 0.5, filter: 'grayscale(100%)' };
                                     return (

@@ -7,7 +7,8 @@ import api from '@/lib/api';
 import SortControl from '@/components/SortControl';
 import ScrollableTable from '@/components/ScrollableTable';
 import ColumnFilter from '@/components/ColumnFilter';
-import { ColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
+import ListRecordCount from '@/components/ListRecordCount';
+import { ColumnFilters, hasColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
 import { compareSortValues, dateSortValue, SortDirection } from '@/lib/sorting';
 import InactiveToggle from '@/components/InactiveToggle';
 import ExportToExcelButton from '@/components/ExportToExcelButton';
@@ -55,12 +56,14 @@ export default function VaultsPage() {
         fetchVaults();
     }, []);
 
+    const query = searchQuery.trim().toLowerCase();
+    const hasFilters = Boolean(query || dateFilter.date || showInactive) || hasColumnFilters(columnFilters);
     const filteredVaults = vaults.filter(vault => {
         const matchesActive = showInactive
             ? vault.is_active === false
             : vault.is_active !== false;
-        const matchesSearch = vault.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (vault.location && vault.location.toLowerCase().includes(searchQuery.toLowerCase()));
+        const matchesSearch = !query || vault.name.toLowerCase().includes(query) ||
+            (vault.location && vault.location.toLowerCase().includes(query));
         const matchesColumns = matchesColumnFilters(columnFilters, {
             name: vault.name,
             status: vault.status,
@@ -100,7 +103,7 @@ export default function VaultsPage() {
                     </div>
                     <div>
                         <h1 className="text-5xl font-bold text-foreground">Vaults</h1>
-                        <p className="text-lg text-muted-text">Manage secure storage and asset repositories.</p>
+                        <ListRecordCount noun="vaults" total={vaults.length} matching={filteredVaults.length} hasFilters={hasFilters} />
                     </div>
                 </div>
                 <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
