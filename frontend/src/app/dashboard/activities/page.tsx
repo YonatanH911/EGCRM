@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import api from '@/lib/api';
 import ColumnFilter from '@/components/ColumnFilter';
-import { Plus, Trash2, Activity, Loader2, Settings, Check, X, Search } from 'lucide-react';
+import { Plus, Trash2, Activity, Loader2, Settings, Check, X, Search, CircleAlert } from 'lucide-react';
 import { usePreferences } from '@/components/PreferencesProvider';
 import ListRecordCount from '@/components/ListRecordCount';
 import { ColumnFilters, hasColumnFilters, matchesColumnFilters } from '@/lib/columnFilters';
@@ -18,6 +18,7 @@ import { excelTable, type ExcelColumn } from '@/lib/excelExport';
 import {
     ACTIVITY_DUE_DATE_OPTIONS,
     ActivityDueDatePeriod,
+    isActivityOverdue,
     matchesActivityDueDatePeriod,
 } from '@/lib/activityDueDates';
 
@@ -138,6 +139,7 @@ export default function ActivitiesPage() {
         }
     };
 
+    const now = new Date();
     const query = searchQuery.trim().toLocaleLowerCase();
     const hasFilters = filter !== 'All' || showInactive || Boolean(query || dateFilter.date || dueDateFilter)
         || hasColumnFilters(columnFilters);
@@ -160,7 +162,7 @@ export default function ActivitiesPage() {
             regarding: activity.regarding,
             sentOn: fmt(activity.start_date),
         });
-        const matchesDueDate = matchesActivityDueDatePeriod(activity.due_date, dueDateFilter);
+        const matchesDueDate = matchesActivityDueDatePeriod(activity.due_date, dueDateFilter, now);
         return matchesActive && matchesType && matchesSearch && matchesColumns && matchesDueDate
             && matchesDateFilter(activity, dateFilter, activityDateFields);
     });
@@ -337,6 +339,7 @@ export default function ActivitiesPage() {
                                     </tr>
                                 ) : sortedActivities.map(activity => {
                                     const isActive = activity.is_active !== false;
+                                    const overdue = isActive && isActivityOverdue(activity.due_date, now);
                                     const rowStyle = isActive ? {} : { opacity: 0.5, filter: 'grayscale(100%)' };
                                     const tColor = activity.task_type?.color || '#9ca3af';
                                     const tName = activity.task_type?.name || 'Unassigned';
@@ -362,8 +365,14 @@ export default function ActivitiesPage() {
                                             <td className="min-w-0 whitespace-nowrap text-sm text-muted-text lg:table-cell lg:px-3 lg:py-2">
                                                 <Link href={href} className="block"><span className="mr-1 font-semibold lg:hidden">Sent:</span>{fmt(activity.start_date)}</Link>
                                             </td>
-                                            <td className="min-w-0 whitespace-nowrap text-sm text-muted-text lg:table-cell lg:px-3 lg:py-2">
-                                                <Link href={href} className="block"><span className="mr-1 font-semibold lg:hidden">Due:</span>{fmt(activity.due_date)}</Link>
+                                            <td className="min-w-0 text-sm text-muted-text lg:table-cell lg:px-1.5 lg:py-2 xl:px-3">
+                                                <Link href={href} title={overdue ? 'Overdue' : undefined}
+                                                    className={`flex flex-wrap items-center gap-x-1 ${overdue ? 'font-semibold text-red-700 dark:text-red-400' : ''}`}>
+                                                    <span className="font-semibold lg:hidden">Due:</span>
+                                                    {overdue && <span className="sr-only">Overdue: </span>}
+                                                    <span className="whitespace-nowrap">{fmt(activity.due_date)}</span>
+                                                    {overdue && <CircleAlert aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
+                                                </Link>
                                             </td>
                                             <td className="col-start-2 row-start-1 min-w-0 lg:table-cell lg:px-1 lg:py-2">
                                                 <div className="flex justify-end opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100">
